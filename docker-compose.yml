@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: foodhub-postgres
+    environment:
+      POSTGRES_DB: foodhub
+      POSTGRES_USER: foodhub
+      POSTGRES_PASSWORD: foodhub123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: foodhub-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

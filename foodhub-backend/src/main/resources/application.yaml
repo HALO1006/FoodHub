@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: foodhub-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5432/foodhub
+    username: foodhub
+    password: foodhub123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true

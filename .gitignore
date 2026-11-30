@@ -1,0 +1,32 @@
+### Environment & Secrets ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*firebase*adminsdk*.json
+serviceAccountKey*.json
+
+### Logs & Temp ###
+*.log
+logs/
+tmp/
+
+### IDE & Editors ###
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+*.swp
+
+### OS ###
+.DS_Store
+Thumbs.db
+desktop.ini
