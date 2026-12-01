@@ -17,5 +17,29 @@ services:
     ports:
       - "6379:6379"
 
+  # Only started with: docker compose --profile app up -d --build
+  backend:
+    profiles: ["app"]
+    build: ./foodhub-backend
+    container_name: foodhub-backend
+    depends_on:
+      - postgres
+      - redis
+    restart: on-failure
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/foodhub
+      DB_USERNAME: foodhub
+      DB_PASSWORD: foodhub123
+      REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:-}
+      VNPAY_WEBHOOK_SECRET: ${VNPAY_WEBHOOK_SECRET:-}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      MOMO_WEBHOOK_SECRET: ${MOMO_WEBHOOK_SECRET:-}
+      MOMO_ACCESS_KEY: ${MOMO_ACCESS_KEY:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+
 volumes:
   pgdata:

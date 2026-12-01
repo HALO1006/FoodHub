@@ -1,0 +1,65 @@
+package com.foodhub.auth.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.foodhub.auth.dto.AuthDtos.AuthResponse;
+import com.foodhub.auth.dto.AuthDtos.ForgotPasswordRequest;
+import com.foodhub.auth.dto.AuthDtos.ForgotPasswordResponse;
+import com.foodhub.auth.dto.AuthDtos.LoginRequest;
+import com.foodhub.auth.dto.AuthDtos.LogoutRequest;
+import com.foodhub.auth.dto.AuthDtos.RefreshTokenRequest;
+import com.foodhub.auth.dto.AuthDtos.RegisterRequest;
+import com.foodhub.auth.dto.AuthDtos.ResetPasswordRequest;
+import com.foodhub.auth.service.AuthService;
+import com.foodhub.common.response.ApiResponse;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+	private final AuthService authService;
+
+	@PostMapping("/register")
+	public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Đăng ký thành công", authService.register(request)));
+	}
+
+	@PostMapping("/login")
+	public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập thành công", authService.login(request)));
+	}
+
+	@PostMapping("/refresh")
+	public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok("Làm mới token thành công", authService.refresh(request)));
+	}
+
+	@PostMapping("/logout")
+	public ResponseEntity<ApiResponse<Void>> logout(@RequestBody(required = false) LogoutRequest request) {
+		authService.logout(request);
+		return ResponseEntity.ok(ApiResponse.ok("Đăng xuất thành công", null));
+	}
+
+	@PostMapping("/forgot-password")
+	public ResponseEntity<ApiResponse<ForgotPasswordResponse>> forgotPassword(
+			@Valid @RequestBody ForgotPasswordRequest request
+	) {
+		return ResponseEntity.ok(ApiResponse.ok(authService.forgotPassword(request)));
+	}
+
+	@PostMapping("/reset-password")
+	public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+		authService.resetPassword(request);
+		return ResponseEntity.ok(ApiResponse.ok("Đặt lại mật khẩu thành công", null));
+	}
+
+}
