@@ -169,6 +169,13 @@ public class OrderService {
 	}
 
 	@Transactional(readOnly = true)
+	public OrderResponse getByCode(String orderCode) {
+		return orderRepository.findByOrderCode(orderCode)
+				.map(order -> get(order.getId()))
+				.orElseThrow(() -> ApiException.notFound("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng"));
+	}
+
+	@Transactional(readOnly = true)
 	public List<OrderHistoryResponse> history(UUID id) {
 		orderAccess.requireVisible(id);
 		return historyRepository.findByOrderIdOrderByChangedAtAsc(id).stream()

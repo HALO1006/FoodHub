@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
+import '../core/network/api_scope.dart';
 import '../core/network/interceptors/auth_interceptor.dart';
 import '../core/storage/session_store.dart';
 import '../features/auth/data/repositories/auth_repository.dart';
@@ -11,32 +12,32 @@ import 'router.dart';
 import 'theme.dart';
 
 class FoodHubApp extends StatefulWidget {
-  const FoodHubApp({super.key, this.authController});
+  const FoodHubApp({super.key, this.authController, this.apiClient});
 
   /// Chỉ truyền vào khi test.
   final AuthController? authController;
+  final ApiClient? apiClient;
 
   @override
   State<FoodHubApp> createState() => _FoodHubAppState();
 }
 
 class _FoodHubAppState extends State<FoodHubApp> {
+  final SessionStore _store = SessionStore(const SecureSecretStorage());
+  late final ApiClient _api = widget.apiClient ?? _createApiClient();
   late final AuthController _auth =
-      widget.authController ?? _createAuthController();
+      widget.authController ??
+      AuthController(store: _store, repository: AuthRepository(_api));
 
-  static AuthController _createAuthController() {
-    final store = SessionStore(const SecureSecretStorage());
+  ApiClient _createApiClient() {
     final dio = ApiClient.createDio(AppConfig.apiBaseUrl);
     dio.interceptors.add(
       AuthInterceptor(
-        store: store,
+        store: _store,
         plainDio: ApiClient.createDio(AppConfig.apiBaseUrl),
       ),
     );
-    return AuthController(
-      store: store,
-      repository: AuthRepository(ApiClient(dio)),
-    );
+    return ApiClient(dio);
   }
 
   @override
@@ -49,16 +50,19 @@ class _FoodHubAppState extends State<FoodHubApp> {
   Widget build(BuildContext context) {
     return AuthScope(
       controller: _auth,
-      child: MaterialApp(
-        title: 'FoodHub',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        onGenerateInitialRoutes: (_) => [
-          AppRouter.onGenerateRoute(
-            const RouteSettings(name: AppRouter.splash),
-          ),
-        ],
-        onGenerateRoute: AppRouter.onGenerateRoute,
+      child: ApiScope(
+        client: _api,
+        child: MaterialApp(
+          title: 'FoodHub',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          onGenerateInitialRoutes: (_) => [
+            AppRouter.onGenerateRoute(
+              const RouteSettings(name: AppRouter.splash),
+            ),
+          ],
+          onGenerateRoute: AppRouter.onGenerateRoute,
+        ),
       ),
     );
   }
