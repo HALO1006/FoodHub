@@ -5,7 +5,7 @@ FoodHub là hệ thống đặt và giao đồ ăn trực tuyến. Khách hàng 
 Dự án gồm hai phần:
 
 - **`foodhub-backend`**: REST API viết bằng Spring Boot, dùng PostgreSQL và Redis. Đã có luồng đặt hàng đầy đủ, từ đăng ký tài khoản đến giao hàng thành công.
-- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đăng nhập và đăng ký; các chức năng khác đang phát triển.
+- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đăng nhập, đăng ký và trợ lý AI; các chức năng khác đang phát triển.
 
 > Muốn chạy chương trình ngay? Xem [Hướng dẫn cài đặt và chạy](#hướng-dẫn-cài-đặt-và-chạy) ở cuối trang.
 
@@ -35,6 +35,12 @@ Dự án gồm hai phần:
 - Xem thống kê, khóa hoặc mở tài khoản, duyệt nhà hàng
 - Quản lý danh mục, mã giảm giá và xem toàn bộ đơn hàng
 
+### Trợ lý AI FoodBot (mọi vai trò)
+
+- Hỏi đáp về cách dùng FoodHub; gợi ý món, nhà hàng và mã giảm giá
+- Tra cứu đơn hàng, đơn giao hoặc thống kê theo đúng quyền của người hỏi
+- Hiện thẻ món để thêm vào giỏ hoặc xem quán, và thẻ mã giảm giá để sao chép hoặc kiểm tra với giỏ hàng
+
 ## Trạng thái dự án
 
 | Thành phần | Trạng thái |
@@ -46,14 +52,16 @@ Dự án gồm hai phần:
 | Đặt lại mật khẩu | Đã có API; chưa có dịch vụ gửi email |
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
+| Trợ lý AI | Đã có backend và màn hình chat; cần khóa Claude API để bật; mới kiểm thử với máy chủ giả lập, chưa hỗ trợ giọng nói và gửi ảnh |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có đăng nhập, đăng ký, đăng xuất và tự làm mới token; quên mật khẩu mới có giao diện; các màn hình khác chưa có |
+| Ứng dụng Flutter | Đã có đăng nhập, đăng ký, đăng xuất và tự làm mới token; trợ lý AI và thêm món vào giỏ từ trợ lý; quên mật khẩu mới có giao diện; chưa có trang nhà hàng, giỏ hàng và đặt hàng |
 
 ## Công nghệ
 
 - **Backend:** Java 21, Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Spring Security (JWT), Bean Validation, Lombok
 - **Cơ sở dữ liệu:** PostgreSQL 16, quản lý phiên bản bằng Flyway
 - **Cache:** Redis 7
+- **Trợ lý AI:** Claude API (SDK Java chính thức)
 - **Tài liệu API:** SpringDoc OpenAPI (Swagger UI)
 - **Kiểm thử:** JUnit 5, Testcontainers
 - **Mobile:** Flutter (Dart SDK `^3.14.0`)
@@ -66,6 +74,9 @@ Dự án gồm hai phần:
 ```text
 FoodHub/
 ├── docker-compose.yml            # PostgreSQL, Redis và backend (tùy chọn)
+├── database/
+│   ├── foodhub.dbml              # Sơ đồ database, mở bằng dbdiagram.io
+│   └── seed-demo.sh              # Tạo dữ liệu mẫu
 ├── foodhub-backend/
 │   ├── Dockerfile
 │   └── src/main/
@@ -83,6 +94,7 @@ FoodHub/
 │       │   ├── review/           # Đánh giá
 │       │   ├── favorite/         # Nhà hàng yêu thích
 │       │   ├── notification/     # Thông báo
+│       │   ├── assistant/        # Trợ lý AI
 │       │   ├── admin/            # Quản trị
 │       │   ├── security/         # JWT, thông tin người dùng đăng nhập
 │       │   ├── config/           # Phân quyền, CORS, OpenAPI, cache, dữ liệu khởi tạo
@@ -138,6 +150,7 @@ foodhub_mobile/
 │       ├── notification/         # Thông báo
 │       ├── restaurant_owner/     # Nhà hàng: quản lý món và đơn hàng
 │       ├── shipper/              # Shipper: nhận đơn, giao hàng, gửi vị trí
+│       ├── assistant/            # Trợ lý AI
 │       └── admin/                # Quản trị hệ thống
 ├── assets/
 │   ├── images/
@@ -246,6 +259,7 @@ Lỗi `VALIDATION_ERROR` có thêm `data` chứa thông báo theo từng trườ
 | Đánh giá | `/reviews`, `/restaurants/{id}/reviews` | Xem: công khai; viết, sửa: `CUSTOMER`; xóa: người viết hoặc `ADMIN` |
 | Yêu thích | `/favorites` | `CUSTOMER` |
 | Thông báo | `/notifications` | Đã đăng nhập |
+| Trợ lý AI | `/assistant/messages` | Đã đăng nhập |
 | Quản trị | `/admin/**` | `ADMIN` |
 
 Ví dụ tìm kiếm (không phân biệt dấu tiếng Việt):
@@ -344,6 +358,15 @@ Giỏ hàng chỉ chứa món của một nhà hàng. Thêm món từ nhà hàng
 
 Mỗi tài khoản quản lý một nhà hàng. Nhà hàng mới phải được quản trị viên duyệt trước khi hiển thị công khai và nhận đơn.
 
+### Trợ lý AI
+
+- Ứng dụng chỉ gọi backend; khóa API nằm trên backend và không bao giờ đưa vào ứng dụng.
+- AI chỉ chọn món hoặc mã cần hiện; tên, giá và ảnh trên thẻ do backend lấy từ database.
+- Thẻ mã giảm giá chỉ tính thử với giỏ hàng; mã được áp dụng khi đặt hàng.
+- Trợ lý chỉ tra cứu, không thao tác. Công cụ tra cứu luôn chạy với quyền của người đang đăng nhập.
+- Công cụ tra cứu không trả về số điện thoại, địa chỉ người nhận hay tên khách cho mô hình. Nội dung người dùng tự nhập và lịch sử chat gần đây được gửi đến Claude API.
+- Mỗi người có số câu hỏi giới hạn mỗi ngày. Xóa cuộc trò chuyện không làm mới giới hạn; câu bị lỗi không bị tính.
+
 ## Hướng dẫn cài đặt và chạy
 
 ### Bước 1. Cài các phần mềm cần thiết
@@ -379,11 +402,9 @@ flutter doctor
 ### Bước 2. Tải mã nguồn
 
 ```bash
-git clone -b Backend https://github.com/HALO1006/FoodHub.git
+git clone https://github.com/HALO1006/FoodHub.git
 cd FoodHub
 ```
-
-Code hiện nằm trên nhánh `Backend`. Sau khi nhánh này được gộp vào `main` thì bỏ `-b Backend`.
 
 ### Bước 3. Khởi động PostgreSQL và Redis
 
@@ -437,6 +458,37 @@ Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng 
 
 Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`.
 
+#### Bật trợ lý AI (tùy chọn)
+
+Không có khóa thì backend vẫn chạy bình thường, riêng trợ lý báo "chưa được bật".
+
+Tạo khóa tại [platform.claude.com](https://platform.claude.com) và đặt giới hạn chi tiêu. Sao chép file mẫu rồi dán khóa vào dòng `ANTHROPIC_API_KEY=`:
+
+```bash
+cd foodhub-backend
+cp .env.example .env
+```
+
+Sau đó chạy backend như bình thường; backend tự đọc `foodhub-backend/.env`. File này đã được `.gitignore` ẩn và không nằm trong `.jar` hay Docker image. Biến môi trường đặt trong terminal, nếu có, được ưu tiên hơn. Sửa `.env` xong phải chạy lại backend.
+
+> Không ghi khóa vào `.env.example`, `application.yaml`, `docker-compose.yml` hay code Flutter. Nếu lỡ để lộ, hãy xóa khóa và tạo khóa mới.
+
+#### Tạo dữ liệu mẫu (tùy chọn)
+
+Khi backend đang chạy, mở Git Bash tại thư mục gốc:
+
+```bash
+ADMIN_EMAIL='admin@example.com' ADMIN_PASSWORD='mat-khau-cua-ban' bash database/seed-demo.sh
+```
+
+Script tạo một nhà hàng đã duyệt, ba món, mã `DEMO25`, một đơn hàng và các tài khoản dưới đây (mật khẩu `Demo@12345`). Chạy lại không tạo trùng. Chỉ dùng trên máy cá nhân.
+
+| Vai trò | Email |
+|---|---|
+| Khách hàng | `khach@demo.vn` |
+| Nhà hàng | `quan@demo.vn` |
+| Shipper | `shipper@demo.vn` |
+
 ### Bước 6. Chạy ứng dụng mobile
 
 Giữ backend đang chạy, mở terminal mới tại thư mục gốc:
@@ -449,7 +501,7 @@ flutter run -d chrome
 
 Để chạy trên Android, mở máy ảo trong Android Studio hoặc cắm điện thoại đã bật USB debugging, rồi dùng `flutter run`.
 
-Ứng dụng mở vào trang đăng nhập. Bấm **Đăng ký ngay** để tạo tài khoản khách hàng, hoặc đăng nhập bằng tài khoản đã có. Thành công thì trang chủ hiện "Xin chào, ..."; lần sau mở app không phải đăng nhập lại.
+Ứng dụng mở vào trang đăng nhập. Bấm **Đăng ký ngay** để tạo tài khoản khách hàng, hoặc đăng nhập bằng tài khoản đã có. Thành công thì trang chủ hiện "Xin chào, ..."; lần sau mở app không phải đăng nhập lại. Bấm nút robot ở trang chủ để mở trợ lý AI.
 
 Ứng dụng mặc định gọi `http://localhost:8080/api/v1` (máy ảo Android: `http://10.0.2.2:8080/api/v1`). Với điện thoại thật cùng Wi-Fi, truyền địa chỉ IP của máy tính:
 
@@ -506,6 +558,23 @@ flutter analyze
 flutter test
 ```
 
+#### Thử trợ lý AI
+
+Test tự động dùng AI giả lập nên không cần khóa và không tốn tiền. Để thử với Claude thật, bật khóa, tạo dữ liệu mẫu, rồi đăng nhập app:
+
+| Thử | Kết quả mong đợi |
+|---|---|
+| Khách: "Gợi ý món dưới 70k" | Hiện thẻ món đúng giá |
+| Bấm **Thêm vào giỏ** ở món phở | Phải chọn size trước |
+| "Có mã giảm giá nào không?" | Hiện thẻ `DEMO25`; bấm **Kiểm tra với giỏ hàng** để tính thử |
+| "Đơn của tôi đến đâu rồi?" | Trả lời đúng trạng thái đơn mẫu |
+| Nhà hàng: "Có đơn nào chờ xác nhận?" | Thấy đơn mẫu |
+| Shipper hỏi chi tiết mã đơn chưa nhận | Không xem được |
+| "Hủy đơn giúp tôi" | Hướng dẫn tự hủy, không nhận là đã hủy |
+| "Viết code giúp tôi" | Từ chối nhẹ nhàng |
+
+Đặt `ASSISTANT_DAILY_LIMIT=3` để thử nhanh trường hợp hết lượt hỏi.
+
 ### Biến môi trường
 
 | Biến | Mặc định | Mô tả |
@@ -518,6 +587,10 @@ flutter test
 | `JWT_ACCESS_EXPIRATION_MS` | `900000` (15 phút) | Thời hạn access token |
 | `JWT_REFRESH_EXPIRATION_MS` | `604800000` (7 ngày) | Thời hạn refresh token |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | trống | Tài khoản quản trị đầu tiên |
+| `ANTHROPIC_API_KEY` | trống | Khóa Claude API; để trống thì trợ lý AI tắt |
+| `ASSISTANT_MODEL` | `claude-opus-5-5` | Mô hình của trợ lý |
+| `ASSISTANT_EFFORT` | `low` | Mức suy luận: `low`, `medium`, `high` |
+| `ASSISTANT_DAILY_LIMIT` | `20` | Số câu hỏi mỗi người mỗi ngày |
 | `EXPOSE_RESET_TOKEN` | `false` | Trả token đặt lại mật khẩu trong response, chỉ dùng khi dev |
 | `VNPAY_TMN_CODE` | trống | Mã website VNPAY; để trống thì không tạo link thanh toán |
 | `VNPAY_PAY_URL` | URL sandbox | Cổng thanh toán VNPAY |
@@ -547,6 +620,9 @@ Phí giao hàng được cấu hình trong `application.yaml` (`app.delivery`): 
 | `Existing directory ... is not owned by ...` trên Windows | Đổi thư mục session theo hướng dẫn bên dưới |
 | `JWT_SECRET must be at least 32 bytes long` | Đặt `JWT_SECRET` dài hơn, hoặc bỏ biến này khi chạy dev bằng Maven |
 | `already exists, skipping` trong log Flyway | Bình thường, không phải lỗi |
+| "Trợ lý AI chưa được bật" | Chưa điền `ANTHROPIC_API_KEY` trong `foodhub-backend/.env`, hoặc chưa chạy lại backend |
+| "Trợ lý AI tạm thời không hoạt động" | Sai khóa, hết số dư hoặc mất mạng; xem dòng `Claude API call failed` ở terminal backend |
+| Trợ lý không hiện thẻ món | Chưa có nhà hàng đã duyệt và món ăn; chạy script tạo dữ liệu mẫu |
 | App báo "Không kết nối được máy chủ" | Kiểm tra backend đang chạy; với điện thoại thật, dùng IP máy tính, cùng Wi-Fi và cho phép cổng 8080 qua tường lửa |
 | Flutter báo phiên bản Dart không phù hợp | Chạy `flutter upgrade` |
 

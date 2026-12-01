@@ -36,6 +36,8 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID>, JpaSp
 	@Query("SELECT o FROM OrderEntity o WHERE o.id = :id")
 	Optional<OrderEntity> findByIdForUpdate(@Param("id") UUID id);
 
+	Optional<OrderEntity> findByOrderCode(String orderCode);
+
 	Optional<OrderEntity> findByCustomerIdAndIdempotencyKey(UUID customerId, String idempotencyKey);
 
 	/** Held until the transaction ends, so order codes are numbered one checkout at a time. */

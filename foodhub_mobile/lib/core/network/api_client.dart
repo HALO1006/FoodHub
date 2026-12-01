@@ -20,8 +20,17 @@ class ApiClient {
 
   Future<dynamic> get(String path) => _send(() => _dio.get<dynamic>(path));
 
-  Future<dynamic> post(String path, {Object? body}) =>
-      _send(() => _dio.post<dynamic>(path, data: body));
+  Future<dynamic> post(String path, {Object? body, Duration? receiveTimeout}) =>
+      _send(
+        () => _dio.post<dynamic>(
+          path,
+          data: body,
+          options: Options(receiveTimeout: receiveTimeout),
+        ),
+      );
+
+  Future<dynamic> delete(String path) =>
+      _send(() => _dio.delete<dynamic>(path));
 
   Future<dynamic> _send(Future<Response<dynamic>> Function() request) async {
     try {

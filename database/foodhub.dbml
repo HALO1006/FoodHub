@@ -1,5 +1,5 @@
 // FoodHub - sơ đồ cơ sở dữ liệu cho https://dbdiagram.io
-// Khớp với migration Flyway V1 và V2 trong foodhub-backend/src/main/resources/db/migration
+// Khớp với migration Flyway V1 đến V3 trong foodhub-backend/src/main/resources/db/migration
 
 Project foodhub {
   database_type: 'PostgreSQL'
@@ -532,6 +532,37 @@ Table notifications [headercolor: #16A085] {
 }
 
 // ----------------------------------------------------------------------
+// Trợ lý AI
+// ----------------------------------------------------------------------
+
+Table assistant_messages [headercolor: #34495E] {
+  id         uuid        [pk, default: `gen_random_uuid()`]
+  user_id    uuid        [not null]
+  sender     varchar(20) [not null, note: 'USER, ASSISTANT']
+  content    text        [not null]
+  cards      jsonb       [not null, default: `'[]'::jsonb`]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, created_at) [name: 'idx_assistant_messages_user_created']
+  }
+
+  Note: 'Tin nhắn với trợ lý AI'
+}
+
+Table assistant_usage [headercolor: #34495E] {
+  user_id    uuid [not null]
+  usage_date date [not null]
+  used       int  [not null, default: 0, note: 'used >= 0']
+
+  indexes {
+    (user_id, usage_date) [pk]
+  }
+
+  Note: 'Số câu đã hỏi trong ngày'
+}
+
+// ----------------------------------------------------------------------
 // Quan hệ:  >  nhiều - một,  -  một - một
 // ----------------------------------------------------------------------
 
@@ -578,6 +609,14 @@ Ref: reviews.restaurant_id > restaurants.id [delete: cascade]
 Ref: favorites.user_id > users.id [delete: cascade]
 Ref: favorites.restaurant_id > restaurants.id [delete: cascade]
 Ref: notifications.user_id > users.id [delete: cascade]
+
+Ref: assistant_messages.user_id > users.id [delete: cascade]
+Ref: assistant_usage.user_id > users.id [delete: cascade]
+
+TableGroup tro_ly_ai [color: #34495E] {
+  assistant_messages
+  assistant_usage
+}
 
 TableGroup nguoi_dung [color: #3498DB] {
   users

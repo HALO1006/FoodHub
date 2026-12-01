@@ -1,6 +1,11 @@
 spring:
   application:
     name: foodhub-backend
+  config:
+    # Local secrets, git-ignored; real environment variables take precedence. Second path: started from the repo root
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:./foodhub-backend/.env[.properties]"
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/foodhub}
     username: ${DB_USERNAME:foodhub}
@@ -40,6 +45,12 @@ app:
     # First admin account, created at startup when both values are set
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  assistant:
+    # AI assistant; stays off until a Claude API key is set. Never commit the key.
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ASSISTANT_MODEL:claude-opus-5-5}
+    effort: ${ASSISTANT_EFFORT:low}
+    daily-limit: ${ASSISTANT_DAILY_LIMIT:20}
   delivery:
     base-fee: 15000
     base-km: 3

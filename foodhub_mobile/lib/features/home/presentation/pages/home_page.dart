@@ -28,6 +28,14 @@ class HomePage extends StatelessWidget {
             ),
         ],
       ),
+      floatingActionButton: user == null
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Trợ lý AI',
+              onPressed: () =>
+                  Navigator.pushNamed(context, AppRouter.assistant),
+              child: const Icon(Icons.smart_toy_outlined),
+            ),
       body: Center(
         child: user == null
             ? const Text('FoodHub Mobile')
