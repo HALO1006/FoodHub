@@ -1,4 +1,4 @@
-package com.foodhub;
+package com.foodhub.config;
 
 import java.util.TimeZone;
 

@@ -1,1 +1,1 @@
-org.springframework.context.ApplicationContextInitializer=com.foodhub.TimeZoneInitializer
+org.springframework.context.ApplicationContextInitializer=com.foodhub.config.TimeZoneInitializer
