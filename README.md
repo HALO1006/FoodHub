@@ -5,7 +5,7 @@ FoodHub là hệ thống đặt và giao đồ ăn trực tuyến. Khách hàng 
 Dự án gồm hai phần:
 
 - **`foodhub-backend`**: REST API viết bằng Spring Boot, dùng PostgreSQL và Redis. Đã có luồng đặt hàng đầy đủ, từ đăng ký tài khoản đến giao hàng thành công.
-- **`foodhub_mobile`**: ứng dụng Flutter. Mới có khung dự án, chưa có màn hình chức năng và chưa kết nối API.
+- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đăng nhập và đăng ký; các chức năng khác đang phát triển.
 
 > Muốn chạy chương trình ngay? Xem [Hướng dẫn cài đặt và chạy](#hướng-dẫn-cài-đặt-và-chạy) ở cuối trang.
 
@@ -47,7 +47,7 @@ Dự án gồm hai phần:
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có cấu trúc thư mục; chưa có màn hình chức năng và chưa kết nối API |
+| Ứng dụng Flutter | Đã có đăng nhập, đăng ký, đăng xuất và tự làm mới token; quên mật khẩu mới có giao diện; các màn hình khác chưa có |
 
 ## Công nghệ
 
@@ -379,9 +379,11 @@ flutter doctor
 ### Bước 2. Tải mã nguồn
 
 ```bash
-git clone https://github.com/HALO1006/FoodHub.git
+git clone -b Backend https://github.com/HALO1006/FoodHub.git
 cd FoodHub
 ```
+
+Code hiện nằm trên nhánh `Backend`. Sau khi nhánh này được gộp vào `main` thì bỏ `-b Backend`.
 
 ### Bước 3. Khởi động PostgreSQL và Redis
 
@@ -397,7 +399,13 @@ docker compose ps
 | PostgreSQL | `localhost:5432` | database `foodhub`, user `foodhub`, mật khẩu `foodhub123` |
 | Redis | `localhost:6379` | không có |
 
+Cột `PORTS` của `foodhub-postgres` phải có `0.0.0.0:5432->5432/tcp`. Nếu không có, xem [Xử lý sự cố](#xử-lý-sự-cố).
+
 ### Bước 4. Chạy backend
+
+Dấu nhắc bắt đầu bằng `PS` là PowerShell, kết thúc bằng `$` là Bash. Hai loại dùng cú pháp khác nhau, hãy chọn đúng khối lệnh.
+
+**Lần đầu**, tạo luôn tài khoản quản trị (thay email và mật khẩu bằng của bạn):
 
 Windows (PowerShell):
 
@@ -412,10 +420,14 @@ Git Bash, Linux, macOS:
 
 ```bash
 cd foodhub-backend
-ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=mat-khau-cua-ban ./mvnw spring-boot:run
+export ADMIN_EMAIL='admin@example.com'
+export ADMIN_PASSWORD='mat-khau-cua-ban'
+./mvnw spring-boot:run
 ```
 
-Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng khi terminal hiện `Started FoodhubBackendApplication`. Flyway tự tạo các bảng; tài khoản quản trị được tạo từ `ADMIN_EMAIL` và `ADMIN_PASSWORD` nếu email đó chưa tồn tại.
+**Các lần sau** chỉ cần vào `foodhub-backend` và chạy `.\mvnw.cmd spring-boot:run` (PowerShell) hoặc `./mvnw spring-boot:run` (Bash).
+
+Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng khi terminal hiện `Started FoodhubBackendApplication`. Flyway tự tạo các bảng; tài khoản quản trị được tạo từ `ADMIN_EMAIL` và `ADMIN_PASSWORD` nếu email đó chưa tồn tại; đổi `ADMIN_PASSWORD` về sau không đổi mật khẩu của tài khoản đã có. Giữ terminal này mở, đóng lại là backend dừng.
 
 ### Bước 5. Kiểm tra backend
 
@@ -423,9 +435,11 @@ Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng 
 2. Gọi `POST /api/v1/auth/login` với email và mật khẩu quản trị ở bước 4.
 3. Sao chép `accessToken`, bấm **Authorize**, dán token rồi gọi các API cần đăng nhập.
 
+Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`.
+
 ### Bước 6. Chạy ứng dụng mobile
 
-Mở terminal mới tại thư mục gốc:
+Giữ backend đang chạy, mở terminal mới tại thư mục gốc:
 
 ```bash
 cd foodhub_mobile
@@ -433,21 +447,29 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Để chạy trên Android, mở máy ảo trong Android Studio hoặc cắm điện thoại đã bật USB debugging, rồi dùng `flutter run`. Hiện ứng dụng chỉ hiển thị trang chủ mẫu.
+Để chạy trên Android, mở máy ảo trong Android Studio hoặc cắm điện thoại đã bật USB debugging, rồi dùng `flutter run`.
+
+Ứng dụng mở vào trang đăng nhập. Bấm **Đăng ký ngay** để tạo tài khoản khách hàng, hoặc đăng nhập bằng tài khoản đã có. Thành công thì trang chủ hiện "Xin chào, ..."; lần sau mở app không phải đăng nhập lại.
+
+Ứng dụng mặc định gọi `http://localhost:8080/api/v1` (máy ảo Android: `http://10.0.2.2:8080/api/v1`). Với điện thoại thật cùng Wi-Fi, truyền địa chỉ IP của máy tính:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://<IP-may-tinh>:8080/api/v1
+```
 
 ### Dừng chương trình
 
 Nhấn `Ctrl + C` ở terminal đang chạy backend hoặc mobile, rồi tại thư mục gốc:
 
 ```bash
-docker compose down
+docker compose stop
 ```
 
-Dữ liệu vẫn được giữ lại. Thêm `-v` vào lệnh trên nếu muốn **xóa toàn bộ dữ liệu**.
+Dữ liệu vẫn được giữ lại. Không dùng `docker compose down -v`, trừ khi muốn **xóa toàn bộ dữ liệu**.
 
 ### Chạy backend bằng Docker (tùy chọn)
 
-Cách này thay cho bước 3 và 4, không cần cài JDK. Tại thư mục gốc:
+Cách này thay cho bước 3 và 4, không cần cài JDK. `JWT_SECRET` bắt buộc dài ít nhất 32 ký tự, nếu không backend sẽ không khởi động. Tại thư mục gốc:
 
 Windows (PowerShell):
 
@@ -510,11 +532,42 @@ Phí giao hàng được cấu hình trong `application.yaml` (`app.delivery`): 
 
 ### Xử lý sự cố
 
+`BUILD FAILURE ... exit code: 1` chỉ cho biết chương trình đã dừng. Nguyên nhân thật nằm phía trên, ở khối `APPLICATION FAILED TO START` hoặc dòng `Caused by:` cuối cùng.
+
 | Hiện tượng | Cách xử lý |
 |---|---|
+| `bash: :ADMIN_EMAIL: command not found`, `.mvnw.cmd: command not found` | Đang gõ lệnh PowerShell trong Bash; dùng khối lệnh Bash, hoặc mở terminal PowerShell |
 | `java` không được nhận diện, hoặc báo thiếu `JAVA_HOME` | Mở terminal mới; nếu vẫn lỗi, đặt `JAVA_HOME` trỏ tới thư mục cài JDK |
 | Lỗi kết nối Docker | Mở Docker Desktop và chờ Docker chạy xong |
-| Không kết nối được PostgreSQL | Chạy `docker compose ps`; kiểm tra có chương trình khác chiếm cổng 5432 không |
-| `Port 8080 was already in use` | Tắt chương trình đang dùng cổng 8080, hoặc đặt biến `SERVER_PORT` thành cổng khác |
-| `Existing directory ... is not owned by ...` trên Windows | Đặt `SERVER_SERVLET_SESSION_STOREDIR` thành đường dẫn một thư mục có sẵn rồi chạy lại |
+| `port is already allocated` (5432) | Dự án khác đang dùng cổng này. Tìm bằng `docker ps`, dừng bằng `docker stop <tên-container>`, rồi tạo lại container như dòng dưới |
+| `foodhub-postgres` đang chạy nhưng không có `0.0.0.0:5432->5432/tcp` | Giải phóng cổng 5432, rồi chạy `docker compose up -d --force-recreate postgres`; dữ liệu không mất |
+| `Connection to localhost:5432 refused` | Làm lại bước 3 và kiểm tra cột `PORTS` |
+| `password authentication failed for user "foodhub"`, `database "foodhub" does not exist` | Đang kết nối nhầm PostgreSQL khác trên cổng 5432; dừng chương trình đó |
+| `Port 8080 was already in use` | Backend cũ còn chạy: tắt theo hướng dẫn bên dưới |
+| `Existing directory ... is not owned by ...` trên Windows | Đổi thư mục session theo hướng dẫn bên dưới |
+| `JWT_SECRET must be at least 32 bytes long` | Đặt `JWT_SECRET` dài hơn, hoặc bỏ biến này khi chạy dev bằng Maven |
+| `already exists, skipping` trong log Flyway | Bình thường, không phải lỗi |
+| App báo "Không kết nối được máy chủ" | Kiểm tra backend đang chạy; với điện thoại thật, dùng IP máy tính, cùng Wi-Fi và cho phép cổng 8080 qua tường lửa |
 | Flutter báo phiên bản Dart không phù hợp | Chạy `flutter upgrade` |
+
+Tắt chương trình đang giữ cổng 8080 trên Windows. Lấy PID ở cuối dòng, kiểm tra đúng là `java.exe` rồi mới tắt:
+
+```powershell
+netstat -ano | findstr :8080
+tasklist /FI "PID eq <PID>"
+taskkill /F /PID <PID>
+```
+
+Trong Git Bash, viết các tham số với hai dấu gạch: `tasklist //FI "PID eq <PID>"`, `taskkill //F //PID <PID>`.
+
+Đổi thư mục session, rồi chạy lại backend trong cùng terminal:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\foodhub-session"
+$env:SERVER_SERVLET_SESSION_STOREDIR = "$env:USERPROFILE\foodhub-session"
+```
+
+```bash
+mkdir -p "$HOME/foodhub-session"
+export SERVER_SERVLET_SESSION_STOREDIR="$(cygpath -m "$HOME/foodhub-session")"
+```

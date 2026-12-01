@@ -35,6 +35,9 @@ public class JwtService {
 		this.properties = properties;
 		this.objectMapper = objectMapper;
 		this.secretBytes = properties.secret().getBytes(StandardCharsets.UTF_8);
+		if (secretBytes.length < 32) {
+			throw new IllegalStateException("JWT_SECRET must be at least 32 bytes long");
+		}
 	}
 
 	public String generateAccessToken(UserPrincipal principal) {
