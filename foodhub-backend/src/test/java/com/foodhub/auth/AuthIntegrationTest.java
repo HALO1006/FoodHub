@@ -177,8 +177,49 @@ class AuthIntegrationTest {
 		JsonNode linked = call("/auth/google", Map.of("idToken", "token-b"), 200);
 		assertThat(linked.at("/data/user/fullName").asString()).isEqualTo("Khách " + counter);
 		assertThat(linked.at("/data/user/phone").asString()).isEqualTo(account.phone);
-		// The password still works after linking.
+		// Whoever registered this unverified email no longer gets in.
+		call("/auth/login", Map.of("identifier", account.email, "password", "secret123"), 401);
+		call("/auth/refresh", Map.of("refreshToken", account.refreshToken), 401);
+		call("/auth/refresh", Map.of("refreshToken", linked.at("/data/refreshToken").asString()), 200);
+	}
+
+	@Test
+	void linkingKeepsThePasswordOfAVerifiedAccount() throws Exception {
+		Account account = register();
+		var user = userRepository.findWithRolesByEmailIgnoreCase(account.email).orElseThrow();
+		user.setEmailVerified(true);
+		userRepository.save(user);
+		github("verified", new GithubIdentity("gh-verified-" + counter, "octo", account.email, "X", null));
+		call("/auth/github", githubBody("verified"), 200);
 		call("/auth/login", Map.of("identifier", account.email, "password", "secret123"), 200);
+	}
+
+	@Test
+	void reusingARefreshTokenEndsOnlyThatLogin() throws Exception {
+		Account account = register();
+		String other = call("/auth/login", Map.of("identifier", account.email, "password", "secret123"), 200)
+				.at("/data/refreshToken").asString();
+		String renewed = call("/auth/refresh", Map.of("refreshToken", account.refreshToken), 200)
+				.at("/data/refreshToken").asString();
+
+		call("/auth/refresh", Map.of("refreshToken", account.refreshToken), 401);
+		call("/auth/refresh", Map.of("refreshToken", renewed), 401);
+		call("/auth/refresh", Map.of("refreshToken", other), 200);
+	}
+
+	@Test
+	void limitsWrongPasswordsPerAccount() throws Exception {
+		Account account = register();
+		for (int i = 0; i < 5; i++) {
+			// Both spellings of the phone number count together.
+			String phone = i % 2 == 0 ? account.phone : "+84" + account.phone.substring(1);
+			call("/auth/login", Map.of("identifier", phone, "password", "wrong123"), 401);
+		}
+		assertThat(error(call("/auth/login", Map.of("identifier", account.phone, "password", "secret123"), 429)))
+				.isEqualTo("TOO_MANY_LOGIN_ATTEMPTS");
+		// Other accounts are not affected.
+		Account neighbour = register();
+		call("/auth/login", Map.of("identifier", neighbour.email, "password", "secret123"), 200);
 	}
 
 	@Test

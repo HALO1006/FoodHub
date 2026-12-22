@@ -202,9 +202,9 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 | Endpoint | Body | Kết quả |
 |---|---|---|
-| `POST /auth/register` | `email`, `password`, `fullName`, `phone`, `role` | Tạo tài khoản. Mật khẩu 8–100 ký tự, có cả chữ và số |
+| `POST /auth/register` | `email`, `password`, `fullName`, `phone`, `role` | Tạo tài khoản. Mật khẩu 8–100 ký tự, có cả chữ và số. `SHIPPER` chưa có token và chưa đăng nhập được cho đến khi admin duyệt |
 | `POST /auth/login` | `identifier`, `password` | `accessToken`, `refreshToken`, `user` |
-| `POST /auth/google` | `idToken` (Google ID token lấy trên app) | Như đăng nhập. Lần đầu tự tạo tài khoản `CUSTOMER`; email trùng tài khoản có sẵn thì liên kết vào tài khoản đó |
+| `POST /auth/google` | `idToken` (Google ID token lấy trên app) | Như đăng nhập. Lần đầu tự tạo tài khoản `CUSTOMER`; email trùng tài khoản có sẵn thì liên kết vào tài khoản đó; nếu email đó chưa xác minh thì mật khẩu cũ bị vô hiệu |
 | `POST /auth/github` | `code` (mã GitHub cấp cho app), `codeVerifier` (PKCE) | Như đăng nhập. Tạo hoặc liên kết tài khoản giống Google, theo email chính đã xác minh trên GitHub |
 | `POST /auth/refresh` | `refreshToken` | Cặp token mới; refresh token cũ hết hiệu lực |
 | `POST /auth/logout` | `refreshToken` | Thu hồi refresh token (cần access token) |
@@ -212,7 +212,7 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 | `POST /auth/verify-reset-code` | `identifier`, `code` | `resetToken` (hiệu lực 15 phút). Sai 5 lần thì mã bị hủy |
 | `POST /auth/reset-password` | `token`, `newPassword` | Đổi mật khẩu và đăng xuất mọi thiết bị |
 
-Mã lỗi riêng của tài khoản: `INVALID_CREDENTIALS` (401, sai tài khoản hoặc mật khẩu), `ACCOUNT_LOCKED` và `ACCOUNT_INACTIVE` (403, chỉ báo khi mật khẩu đúng), `EMAIL_EXISTS` và `PHONE_EXISTS` (409), `GOOGLE_TOKEN_INVALID`, `GOOGLE_EMAIL_UNVERIFIED` (401), `GOOGLE_LOGIN_DISABLED` (503, máy chủ chưa cấu hình Google), `GITHUB_CODE_INVALID`, `GITHUB_EMAIL_UNVERIFIED` (401), `GITHUB_ACCOUNT_CONFLICT` (409), `GITHUB_LOGIN_DISABLED`, `GITHUB_LOGIN_MISCONFIGURED`, `GITHUB_UNAVAILABLE` (503), `RESET_CODE_INVALID`, `RESET_CODE_EXPIRED`, `RESET_CODE_LOCKED`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED` (400).
+Mã lỗi riêng của tài khoản: `INVALID_CREDENTIALS` (401, sai tài khoản hoặc mật khẩu), `TOO_MANY_LOGIN_ATTEMPTS` (429, sai quá 5 lần trong 15 phút), `ACCOUNT_LOCKED` và `ACCOUNT_INACTIVE` (403, chỉ báo khi mật khẩu đúng), `EMAIL_EXISTS` và `PHONE_EXISTS` (409), `GOOGLE_TOKEN_INVALID`, `GOOGLE_EMAIL_UNVERIFIED` (401), `GOOGLE_LOGIN_DISABLED` (503, máy chủ chưa cấu hình Google), `GITHUB_CODE_INVALID`, `GITHUB_EMAIL_UNVERIFIED` (401), `GITHUB_ACCOUNT_CONFLICT` (409), `GITHUB_LOGIN_DISABLED`, `GITHUB_LOGIN_MISCONFIGURED`, `GITHUB_UNAVAILABLE` (503), `RESET_CODE_INVALID`, `RESET_CODE_EXPIRED`, `RESET_CODE_LOCKED`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED` (400).
 
 Phần lớn API trả về cùng một cấu trúc. Riêng webhook thanh toán trả lời theo định dạng của từng cổng.
 
@@ -455,7 +455,7 @@ Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng 
 2. Gọi `POST /api/v1/auth/login` với email và mật khẩu quản trị ở bước 4.
 3. Sao chép `accessToken`, bấm **Authorize**, dán token rồi gọi các API cần đăng nhập.
 
-Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`.
+Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`. Tài khoản shipper phải được admin duyệt: xem danh sách bằng `GET /api/v1/admin/users?status=INACTIVE`, duyệt bằng `PATCH /api/v1/admin/users/{id}/status` với `{"status":"ACTIVE"}`.
 
 ### Bước 6. Chạy ứng dụng mobile
 
@@ -594,7 +594,7 @@ flutter test
 | `DB_USERNAME`, `DB_PASSWORD` | `foodhub`, `foodhub123` | Tài khoản PostgreSQL |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Địa chỉ Redis |
 | `CACHE_TYPE` | `redis` | Đặt `none` để tắt cache |
-| `JWT_SECRET` | khóa dùng cho dev | Khóa ký JWT, tối thiểu 32 byte |
+| `JWT_SECRET` | **bắt buộc** | Khóa ký JWT, tối thiểu 32 byte; thiếu thì backend không khởi động. Tạo bằng `openssl rand -base64 48` |
 | `JWT_ACCESS_EXPIRATION_MS` | `900000` (15 phút) | Thời hạn access token |
 | `JWT_REFRESH_EXPIRATION_MS` | `604800000` (7 ngày) | Thời hạn refresh token |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | trống | Tài khoản quản trị đầu tiên |
@@ -630,7 +630,7 @@ Phí giao hàng được cấu hình trong `application.yaml` (`app.delivery`): 
 | `password authentication failed for user "foodhub"`, `database "foodhub" does not exist` | Đang kết nối nhầm PostgreSQL khác trên cổng 5432; dừng chương trình đó |
 | `Port 8080 was already in use` | Backend cũ còn chạy: tắt theo hướng dẫn bên dưới |
 | `Existing directory ... is not owned by ...` trên Windows | Đổi thư mục session theo hướng dẫn bên dưới |
-| `JWT_SECRET must be at least 32 bytes long` | Đặt `JWT_SECRET` dài hơn, hoặc bỏ biến này khi chạy dev bằng Maven |
+| `JWT_SECRET must be at least 32 bytes long` | Thêm `JWT_SECRET=<chuỗi>` vào `foodhub-backend/.env`; tạo chuỗi bằng `openssl rand -base64 48` |
 | `already exists, skipping` trong log Flyway | Bình thường, không phải lỗi |
 | App báo "Không kết nối được máy chủ" | Kiểm tra backend đang chạy; với điện thoại thật, dùng IP máy tính, cùng Wi-Fi và cho phép cổng 8080 qua tường lửa |
 | Flutter báo phiên bản Dart không phù hợp | Chạy `flutter upgrade` |

@@ -76,10 +76,15 @@ public class AuthService {
 	private final GoogleTokenVerifier googleTokenVerifier;
 	private final GithubLoginClient githubLoginClient;
 	private final AccountMailer accountMailer;
+	private final LoginAttemptLimiter loginAttemptLimiter;
 
 	/** Compared against when the account does not exist, so that the answer takes as long either way. */
 	private volatile String dummyPasswordHash;
 
+	/**
+	 * Customers and restaurant owners can log in at once (a restaurant itself is approved by an admin before it opens).
+	 * A shipper sees customers' addresses, so the account stays inactive, without tokens, until an admin activates it.
+	 */
 	@Transactional
 	public AuthResponse register(RegisterRequest request) {
 		String email = request.email().trim().toLowerCase();
@@ -101,15 +106,19 @@ public class AuthService {
 		user.setPhone(phone);
 		user.setPasswordHash(passwordEncoder.encode(request.password()));
 		user.setFullName(request.fullName().trim());
-		user.setStatus(UserStatus.ACTIVE);
+		boolean needsApproval = requestedRole == RoleName.SHIPPER;
+		user.setStatus(needsApproval ? UserStatus.INACTIVE : UserStatus.ACTIVE);
 		addRole(user, requestedRole);
 
-		return issueTokens(userRepository.save(user));
+		UserEntity saved = userRepository.save(user);
+		return needsApproval ? new AuthResponse(null, null, null, 0, toSummary(saved)) : issueTokens(saved);
 	}
 
 	/** Email or phone number with password. The status is told only to someone who knows the password. */
 	@Transactional
-	public AuthResponse login(LoginRequest request) {
+	public AuthResponse login(LoginRequest request, String clientAddress) {
+		String account = canonicalIdentifier(request.identifier());
+		loginAttemptLimiter.begin(account, clientAddress);
 		Optional<UserEntity> found = findByIdentifier(request.identifier());
 		String hash = found.map(UserEntity::getPasswordHash).orElseGet(this::dummyPasswordHash);
 		boolean matches = passwordEncoder.matches(request.password(), hash);
@@ -117,6 +126,7 @@ public class AuthService {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
 					"Email/số điện thoại hoặc mật khẩu không đúng");
 		}
+		loginAttemptLimiter.succeeded(account, clientAddress);
 		UserEntity user = found.get();
 		requireActive(user);
 		return issueTokens(user);
@@ -157,13 +167,21 @@ public class AuthService {
 		return issueTokens(user);
 	}
 
-	@Transactional
+	/**
+	 * Each refresh token works once. Seeing a used one again means it was copied, so every token descending from
+	 * the same login is revoked; other logins of the account are left alone.
+	 */
+	@Transactional(noRollbackFor = ApiException.class)
 	public AuthResponse refresh(RefreshTokenRequest request) {
 		String hash = HashUtils.sha256Hex(request.refreshToken());
-		RefreshTokenEntity existing = refreshTokenRepository.findByTokenHash(hash)
+		RefreshTokenEntity existing = refreshTokenRepository.findByTokenHashForUpdate(hash)
 				.orElseThrow(() -> ApiException.unauthorized("Refresh token không hợp lệ"));
 
-		if (existing.isRevoked() || existing.getExpiresAt().isBefore(Instant.now())) {
+		if (existing.isRevoked()) {
+			refreshTokenRepository.revokeFamily(existing.getFamilyId());
+			throw ApiException.unauthorized("Refresh token đã hết hạn hoặc bị thu hồi");
+		}
+		if (existing.getExpiresAt().isBefore(Instant.now())) {
 			throw ApiException.unauthorized("Refresh token đã hết hạn hoặc bị thu hồi");
 		}
 
@@ -173,7 +191,7 @@ public class AuthService {
 
 		existing.setRevoked(true);
 		refreshTokenRepository.save(existing);
-		return issueTokens(user);
+		return issueTokens(user, existing.getFamilyId());
 	}
 
 	@Transactional
@@ -257,11 +275,22 @@ public class AuthService {
 
 		UserEntity user = resetToken.getUser();
 		user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+		// The code was only readable in the account's mailbox, unless it is also shown in the response.
+		if (!authProperties.exposeResetToken()) {
+			user.setEmailVerified(true);
+		}
 		userRepository.save(user);
 
 		resetToken.setUsed(true);
 		passwordResetTokenRepository.save(resetToken);
 		refreshTokenRepository.revokeAllByUserId(user.getId());
+	}
+
+	/** One spelling per account, so that "+84 90..." and "090..." share the same login tries. */
+	private static String canonicalIdentifier(String identifier) {
+		String value = identifier.trim();
+		String canonical = value.contains("@") ? value.toLowerCase() : PhoneUtils.normalize(value);
+		return canonical == null ? "" : canonical;
 	}
 
 	private Optional<UserEntity> findByIdentifier(String identifier) {
@@ -291,6 +320,7 @@ public class AuthService {
 			throw ApiException.conflict("GOOGLE_ACCOUNT_CONFLICT",
 					"Email này đã liên kết với một tài khoản Google khác");
 		}
+		takeOverUnverifiedAccount(user);
 		user.setGoogleId(google.subject());
 		user.setEmailVerified(true);
 		if (user.getAvatarUrl() == null) {
@@ -311,6 +341,7 @@ public class AuthService {
 			throw ApiException.conflict("GITHUB_ACCOUNT_CONFLICT",
 					"Email này đã liên kết với một tài khoản GitHub khác");
 		}
+		takeOverUnverifiedAccount(user);
 		user.setGithubId(github.id());
 		user.setEmailVerified(true);
 		if (user.getAvatarUrl() == null) {
@@ -325,6 +356,17 @@ public class AuthService {
 		UserEntity user = newSocialUser(email, name, github.avatarUrl());
 		user.setGithubId(github.id());
 		return userRepository.save(user);
+	}
+
+	/**
+	 * Registration does not prove who owns the email. Google or GitHub just did, so whoever registered the account
+	 * before must not keep a way in. The owner can set a password again with "forgot password".
+	 */
+	private void takeOverUnverifiedAccount(UserEntity user) {
+		if (!user.isEmailVerified()) {
+			user.setPasswordHash(passwordEncoder.encode(HashUtils.randomToken(32)));
+			refreshTokenRepository.revokeAllByUserId(user.getId());
+		}
 	}
 
 	private UserEntity newSocialUser(String email, String name, String avatarUrl) {
@@ -389,27 +431,35 @@ public class AuthService {
 	}
 
 	private AuthResponse issueTokens(UserEntity user) {
+		return issueTokens(user, UUID.randomUUID());
+	}
+
+	private AuthResponse issueTokens(UserEntity user, UUID familyId) {
 		UserPrincipal principal = new UserPrincipal(user);
 		String accessToken = jwtService.generateAccessToken(principal);
 
 		String rawRefreshToken = HashUtils.randomToken(32);
 		RefreshTokenEntity refreshEntity = new RefreshTokenEntity();
 		refreshEntity.setUser(user);
+		refreshEntity.setFamilyId(familyId);
 		refreshEntity.setTokenHash(HashUtils.sha256Hex(rawRefreshToken));
 		refreshEntity.setExpiresAt(Instant.now().plusMillis(jwtProperties.refreshTokenExpirationMs()));
 		refreshTokenRepository.save(refreshEntity);
-
-		Set<RoleName> roles = user.getUserRoles().stream()
-				.map(ur -> ur.getRole().getName())
-				.collect(Collectors.toUnmodifiableSet());
 
 		return new AuthResponse(
 				"Bearer",
 				accessToken,
 				rawRefreshToken,
 				jwtProperties.accessTokenExpirationMs(),
-				new UserSummary(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getAvatarUrl(), roles)
+				toSummary(user)
 		);
+	}
+
+	private static UserSummary toSummary(UserEntity user) {
+		Set<RoleName> roles = user.getUserRoles().stream()
+				.map(ur -> ur.getRole().getName())
+				.collect(Collectors.toUnmodifiableSet());
+		return new UserSummary(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getAvatarUrl(), roles);
 	}
 
 }

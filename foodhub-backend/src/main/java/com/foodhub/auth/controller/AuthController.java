@@ -22,6 +22,7 @@ import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeResponse;
 import com.foodhub.auth.service.AuthService;
 import com.foodhub.common.response.ApiResponse;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -34,12 +35,17 @@ public class AuthController {
 
 	@PostMapping("/register")
 	public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Đăng ký thành công", authService.register(request)));
+		AuthResponse registered = authService.register(request);
+		String message = registered.accessToken() == null
+				? "Đăng ký thành công. Tài khoản cần được quản trị viên duyệt trước khi đăng nhập" : "Đăng ký thành công";
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(message, registered));
 	}
 
 	@PostMapping("/login")
-	public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
-		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập thành công", authService.login(request)));
+	public ResponseEntity<ApiResponse<AuthResponse>> login(
+			@Valid @RequestBody LoginRequest request, HttpServletRequest http
+	) {
+		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập thành công", authService.login(request, http.getRemoteAddr())));
 	}
 
 	/** Body: the ID token the app received from Google Sign-In. Answers with FoodHub's own tokens. */

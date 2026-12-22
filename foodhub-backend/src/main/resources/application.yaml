@@ -50,7 +50,8 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:foodhub-dev-jwt-secret-key-change-in-production-2026-minimum-32-bytes}
+    # Required, no default: whoever knows it can log in as anyone
+    secret: ${JWT_SECRET:}
     access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
     refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
   auth:
