@@ -1,12 +1,14 @@
 package com.foodhub.auth.service;
 
+import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,18 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 import com.foodhub.auth.dto.AuthDtos.AuthResponse;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordRequest;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordResponse;
+import com.foodhub.auth.dto.AuthDtos.GoogleLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LogoutRequest;
 import com.foodhub.auth.dto.AuthDtos.RefreshTokenRequest;
 import com.foodhub.auth.dto.AuthDtos.RegisterRequest;
 import com.foodhub.auth.dto.AuthDtos.ResetPasswordRequest;
 import com.foodhub.auth.dto.AuthDtos.UserSummary;
+import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeRequest;
+import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeResponse;
 import com.foodhub.auth.entity.PasswordResetTokenEntity;
 import com.foodhub.auth.entity.RefreshTokenEntity;
+import com.foodhub.auth.google.GoogleIdentity;
+import com.foodhub.auth.google.GoogleTokenVerifier;
 import com.foodhub.auth.repository.PasswordResetTokenRepository;
 import com.foodhub.auth.repository.RefreshTokenRepository;
 import com.foodhub.common.exception.ApiException;
 import com.foodhub.common.util.HashUtils;
+import com.foodhub.common.util.PhoneUtils;
 import com.foodhub.config.AuthProperties;
 import com.foodhub.config.JwtProperties;
 import com.foodhub.security.JwtService;
@@ -45,25 +53,37 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthService {
 
-	private static final long RESET_TOKEN_TTL_SECONDS = 900L;
+	static final Duration RESET_CODE_TTL = Duration.ofMinutes(10);
+	static final Duration RESET_CODE_RESEND_AFTER = Duration.ofSeconds(60);
+	static final Duration RESET_TOKEN_TTL = Duration.ofMinutes(15);
+	static final int RESET_CODE_MAX_ATTEMPTS = 5;
+
+	private static final SecureRandom RANDOM = new SecureRandom();
+	private static final String FORGOT_PASSWORD_MESSAGE =
+			"Nếu tài khoản tồn tại, mã xác thực đã được gửi đến email đăng ký";
 
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordResetTokenRepository passwordResetTokenRepository;
 	private final PasswordEncoder passwordEncoder;
-	private final AuthenticationManager authenticationManager;
 	private final JwtService jwtService;
 	private final JwtProperties jwtProperties;
 	private final AuthProperties authProperties;
+	private final GoogleTokenVerifier googleTokenVerifier;
+	private final AccountMailer accountMailer;
+
+	/** Compared against when the account does not exist, so that the answer takes as long either way. */
+	private volatile String dummyPasswordHash;
 
 	@Transactional
 	public AuthResponse register(RegisterRequest request) {
 		String email = request.email().trim().toLowerCase();
+		String phone = PhoneUtils.normalize(request.phone());
 		if (userRepository.existsByEmailIgnoreCase(email)) {
 			throw ApiException.conflict("EMAIL_EXISTS", "Email đã được đăng ký");
 		}
-		if (request.phone() != null && !request.phone().isBlank() && userRepository.existsByPhone(request.phone().trim())) {
+		if (phone != null && userRepository.existsByPhone(phone)) {
 			throw ApiException.conflict("PHONE_EXISTS", "Số điện thoại đã được đăng ký");
 		}
 
@@ -72,36 +92,48 @@ public class AuthService {
 			throw ApiException.forbidden("Không thể tự đăng ký vai trò ADMIN");
 		}
 
-		RoleEntity role = roleRepository.findByName(requestedRole)
-				.orElseThrow(() -> ApiException.notFound("ROLE_NOT_FOUND", "Vai trò chưa được cấu hình: " + requestedRole));
-
 		UserEntity user = new UserEntity();
 		user.setEmail(email);
-		user.setPhone(request.phone() != null && !request.phone().isBlank() ? request.phone().trim() : null);
+		user.setPhone(phone);
 		user.setPasswordHash(passwordEncoder.encode(request.password()));
 		user.setFullName(request.fullName().trim());
 		user.setStatus(UserStatus.ACTIVE);
+		addRole(user, requestedRole);
 
-		UserRoleEntity userRole = new UserRoleEntity();
-		userRole.setUser(user);
-		userRole.setRole(role);
-		user.getUserRoles().add(userRole);
-
-		UserEntity saved = userRepository.save(user);
-		return issueTokens(saved);
+		return issueTokens(userRepository.save(user));
 	}
 
+	/** Email or phone number with password. The status is told only to someone who knows the password. */
 	@Transactional
 	public AuthResponse login(LoginRequest request) {
-		String email = request.email().trim().toLowerCase();
-		authenticationManager.authenticate(
-				new UsernamePasswordAuthenticationToken(email, request.password())
-		);
-		UserEntity user = userRepository.findWithRolesByEmailIgnoreCase(email)
-				.orElseThrow(() -> ApiException.unauthorized("Email hoặc mật khẩu không đúng"));
-		if (user.getStatus() != UserStatus.ACTIVE) {
-			throw ApiException.forbidden("Tài khoản không hoạt động");
+		Optional<UserEntity> found = findByIdentifier(request.identifier());
+		String hash = found.map(UserEntity::getPasswordHash).orElseGet(this::dummyPasswordHash);
+		boolean matches = passwordEncoder.matches(request.password(), hash);
+		if (found.isEmpty() || !matches) {
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
+					"Email/số điện thoại hoặc mật khẩu không đúng");
 		}
+		UserEntity user = found.get();
+		requireActive(user);
+		return issueTokens(user);
+	}
+
+	/**
+	 * Signs in with a verified Google account: by its Google ID if linked, otherwise by its verified email
+	 * (which links it), otherwise by creating a customer account.
+	 */
+	@Transactional
+	public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
+		GoogleIdentity google = googleTokenVerifier.verify(request.idToken().trim());
+		if (google.subject() == null || google.email() == null || !google.emailVerified()) {
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "GOOGLE_EMAIL_UNVERIFIED",
+					"Email của tài khoản Google chưa được xác minh");
+		}
+		String email = google.email().trim().toLowerCase();
+		UserEntity user = userRepository.findWithRolesByGoogleId(google.subject())
+				.or(() -> userRepository.findWithRolesByEmailIgnoreCase(email).map(existing -> linkGoogle(existing, google)))
+				.orElseGet(() -> createGoogleUser(google, email));
+		requireActive(user);
 		return issueTokens(user);
 	}
 
@@ -117,9 +149,7 @@ public class AuthService {
 
 		UserEntity user = userRepository.findWithRolesById(existing.getUser().getId())
 				.orElseThrow(() -> ApiException.unauthorized("Người dùng không còn tồn tại"));
-		if (user.getStatus() != UserStatus.ACTIVE) {
-			throw ApiException.forbidden("Tài khoản không hoạt động");
-		}
+		requireActive(user);
 
 		existing.setRevoked(true);
 		refreshTokenRepository.save(existing);
@@ -142,37 +172,67 @@ public class AuthService {
 		refreshTokenRepository.revokeAllByUserId(currentUserId);
 	}
 
-	/** Answers identically whether or not the account exists, so emails cannot be probed. */
+	/**
+	 * Emails a 6-digit code to the account. Answers identically whether or not the account exists,
+	 * and sends at most one code a minute.
+	 */
 	@Transactional
 	public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request) {
-		String rawToken = userRepository.findWithRolesByEmailIgnoreCase(request.email().trim())
-				.map(this::createResetToken)
+		String code = findByIdentifier(request.identifier())
+				.filter(user -> user.getStatus() != UserStatus.BANNED)
+				.filter(this::mayReceiveNewCode)
+				.map(this::createResetCode)
 				.orElse(null);
 		return new ForgotPasswordResponse(
-				"Nếu email đã đăng ký, hướng dẫn đặt lại mật khẩu sẽ được gửi",
-				authProperties.exposeResetToken() ? rawToken : null
+				FORGOT_PASSWORD_MESSAGE,
+				RESET_CODE_TTL.toSeconds(),
+				RESET_CODE_RESEND_AFTER.toSeconds(),
+				authProperties.exposeResetToken() ? code : null
 		);
 	}
 
-	// TODO: email the token to the user once a mail service is available.
-	private String createResetToken(UserEntity user) {
+	/** Exchanges a correct code for a short-lived reset token. Five wrong codes void the code. */
+	@Transactional(noRollbackFor = ApiException.class)
+	public VerifyResetCodeResponse verifyResetCode(VerifyResetCodeRequest request) {
+		UserEntity user = findByIdentifier(request.identifier())
+				.orElseThrow(AuthService::invalidCode);
+		PasswordResetTokenEntity pending = passwordResetTokenRepository.findPendingCodeForUpdate(user.getId())
+				.orElseThrow(AuthService::invalidCode);
+
+		if (pending.getExpiresAt().isBefore(Instant.now())) {
+			pending.setUsed(true);
+			throw expiredCode();
+		}
+		if (!HashUtils.constantTimeEquals(pending.getOtpHash(), codeHash(user, request.code()))) {
+			pending.setAttempts(pending.getAttempts() + 1);
+			if (pending.getAttempts() >= RESET_CODE_MAX_ATTEMPTS) {
+				pending.setUsed(true);
+				throw new ApiException(HttpStatus.BAD_REQUEST, "RESET_CODE_LOCKED",
+						"Bạn đã nhập sai quá nhiều lần. Vui lòng yêu cầu mã mới");
+			}
+			throw new ApiException(HttpStatus.BAD_REQUEST, "RESET_CODE_INVALID",
+					"Mã xác thực không đúng. Bạn còn " + (RESET_CODE_MAX_ATTEMPTS - pending.getAttempts()) + " lần thử");
+		}
+
 		String rawToken = HashUtils.randomToken(24);
-		PasswordResetTokenEntity resetToken = new PasswordResetTokenEntity();
-		resetToken.setUser(user);
-		resetToken.setTokenHash(HashUtils.sha256Hex(rawToken));
-		resetToken.setExpiresAt(Instant.now().plusSeconds(RESET_TOKEN_TTL_SECONDS));
-		passwordResetTokenRepository.save(resetToken);
-		return rawToken;
+		pending.setOtpHash(null);
+		pending.setTokenHash(HashUtils.sha256Hex(rawToken));
+		pending.setExpiresAt(Instant.now().plus(RESET_TOKEN_TTL));
+		return new VerifyResetCodeResponse(rawToken, RESET_TOKEN_TTL.toSeconds());
 	}
 
+	/** Sets the new password and signs the account out everywhere. */
 	@Transactional
 	public void resetPassword(ResetPasswordRequest request) {
 		String hash = HashUtils.sha256Hex(request.token().trim());
 		PasswordResetTokenEntity resetToken = passwordResetTokenRepository.findByTokenHash(hash)
-				.orElseThrow(() -> ApiException.badRequest("Token đặt lại mật khẩu không hợp lệ"));
+				.filter(token -> token.getOtpHash() == null)
+				.orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "RESET_TOKEN_INVALID",
+						"Phiên đặt lại mật khẩu không hợp lệ, vui lòng thực hiện lại"));
 
 		if (resetToken.isUsed() || resetToken.getExpiresAt().isBefore(Instant.now())) {
-			throw ApiException.badRequest("Token đặt lại mật khẩu đã hết hạn hoặc đã được dùng");
+			throw new ApiException(HttpStatus.BAD_REQUEST, "RESET_TOKEN_EXPIRED",
+					"Phiên đặt lại mật khẩu đã hết hạn, vui lòng yêu cầu mã mới");
 		}
 
 		UserEntity user = resetToken.getUser();
@@ -182,6 +242,104 @@ public class AuthService {
 		resetToken.setUsed(true);
 		passwordResetTokenRepository.save(resetToken);
 		refreshTokenRepository.revokeAllByUserId(user.getId());
+	}
+
+	private Optional<UserEntity> findByIdentifier(String identifier) {
+		String value = identifier == null ? "" : identifier.trim();
+		if (value.isEmpty()) {
+			return Optional.empty();
+		}
+		if (value.contains("@")) {
+			return userRepository.findWithRolesByEmailIgnoreCase(value.toLowerCase());
+		}
+		return userRepository.findWithRolesByPhone(PhoneUtils.normalize(value));
+	}
+
+	private static void requireActive(UserEntity user) {
+		switch (user.getStatus()) {
+			case ACTIVE -> {
+			}
+			case BANNED -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_LOCKED",
+					"Tài khoản đã bị khóa. Vui lòng liên hệ CSKH để được hỗ trợ");
+			case INACTIVE -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_INACTIVE",
+					"Tài khoản chưa được kích hoạt hoặc đã bị vô hiệu hóa");
+		}
+	}
+
+	private UserEntity linkGoogle(UserEntity user, GoogleIdentity google) {
+		if (user.getGoogleId() != null && !user.getGoogleId().equals(google.subject())) {
+			throw ApiException.conflict("GOOGLE_ACCOUNT_CONFLICT",
+					"Email này đã liên kết với một tài khoản Google khác");
+		}
+		user.setGoogleId(google.subject());
+		user.setEmailVerified(true);
+		if (user.getAvatarUrl() == null) {
+			user.setAvatarUrl(google.pictureUrl());
+		}
+		return userRepository.save(user);
+	}
+
+	private UserEntity createGoogleUser(GoogleIdentity google, String email) {
+		String name = google.name() == null || google.name().isBlank() ? email.substring(0, email.indexOf('@')) : google.name().trim();
+		UserEntity user = new UserEntity();
+		user.setEmail(email);
+		user.setGoogleId(google.subject());
+		user.setFullName(name.length() > 150 ? name.substring(0, 150) : name);
+		user.setAvatarUrl(google.pictureUrl());
+		user.setEmailVerified(true);
+		user.setStatus(UserStatus.ACTIVE);
+		// No password yet: the account can set one with "forgot password".
+		user.setPasswordHash(passwordEncoder.encode(HashUtils.randomToken(32)));
+		addRole(user, RoleName.CUSTOMER);
+		return userRepository.save(user);
+	}
+
+	private void addRole(UserEntity user, RoleName roleName) {
+		RoleEntity role = roleRepository.findByName(roleName)
+				.orElseThrow(() -> ApiException.notFound("ROLE_NOT_FOUND", "Vai trò chưa được cấu hình: " + roleName));
+		UserRoleEntity userRole = new UserRoleEntity();
+		userRole.setUser(user);
+		userRole.setRole(role);
+		user.getUserRoles().add(userRole);
+	}
+
+	private boolean mayReceiveNewCode(UserEntity user) {
+		return passwordResetTokenRepository.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
+				.map(last -> last.getCreatedAt().isBefore(Instant.now().minus(RESET_CODE_RESEND_AFTER)))
+				.orElse(true);
+	}
+
+	private String createResetCode(UserEntity user) {
+		passwordResetTokenRepository.invalidateAllByUserId(user.getId());
+		String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
+		PasswordResetTokenEntity resetToken = new PasswordResetTokenEntity();
+		resetToken.setUser(user);
+		// Unusable until the code is verified, when it is replaced by the hash of the token given out.
+		resetToken.setTokenHash(HashUtils.sha256Hex(HashUtils.randomToken(24)));
+		resetToken.setOtpHash(codeHash(user, code));
+		resetToken.setExpiresAt(Instant.now().plus(RESET_CODE_TTL));
+		passwordResetTokenRepository.save(resetToken);
+		accountMailer.sendPasswordResetCode(user, code, RESET_CODE_TTL.toMinutes());
+		return code;
+	}
+
+	private static String codeHash(UserEntity user, String code) {
+		return HashUtils.sha256Hex(user.getId() + ":" + code.trim());
+	}
+
+	private static ApiException invalidCode() {
+		return new ApiException(HttpStatus.BAD_REQUEST, "RESET_CODE_INVALID", "Mã xác thực không đúng hoặc đã hết hạn");
+	}
+
+	private static ApiException expiredCode() {
+		return new ApiException(HttpStatus.BAD_REQUEST, "RESET_CODE_EXPIRED", "Mã xác thực đã hết hạn. Vui lòng yêu cầu mã mới");
+	}
+
+	private String dummyPasswordHash() {
+		if (dummyPasswordHash == null) {
+			dummyPasswordHash = passwordEncoder.encode(HashUtils.randomToken(16));
+		}
+		return dummyPasswordHash;
 	}
 
 	private AuthResponse issueTokens(UserEntity user) {
@@ -204,7 +362,7 @@ public class AuthService {
 				accessToken,
 				rawRefreshToken,
 				jwtProperties.accessTokenExpirationMs(),
-				new UserSummary(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), roles)
+				new UserSummary(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getAvatarUrl(), roles)
 		);
 	}
 

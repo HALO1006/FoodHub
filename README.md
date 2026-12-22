@@ -5,7 +5,7 @@ FoodHub là hệ thống đặt và giao đồ ăn trực tuyến. Khách hàng 
 Dự án gồm hai phần:
 
 - **`foodhub-backend`**: REST API viết bằng Spring Boot, dùng PostgreSQL và Redis. Đã có luồng đặt hàng đầy đủ, từ đăng ký tài khoản đến giao hàng thành công.
-- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đăng nhập và đăng ký; các chức năng khác đang phát triển.
+- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đầy đủ phần tài khoản (đăng ký, đăng nhập bằng email/số điện thoại hoặc Google, quên mật khẩu bằng mã OTP, điều hướng theo vai trò); các chức năng khác đang phát triển.
 
 > Muốn chạy chương trình ngay? Xem [Hướng dẫn cài đặt và chạy](#hướng-dẫn-cài-đặt-và-chạy) ở cuối trang.
 
@@ -43,11 +43,12 @@ Dự án gồm hai phần:
 | Thanh toán COD | Hoạt động |
 | Thanh toán VNPAY | Đã tạo link thanh toán và xác minh IPN; chưa kiểm thử với sandbox thật |
 | Thanh toán MoMo | Đã xác minh IPN; chưa tạo link thanh toán |
-| Đặt lại mật khẩu | Đã có API; chưa có dịch vụ gửi email |
+| Đặt lại mật khẩu | Mã OTP 6 số gửi qua email (cần cấu hình SMTP); chưa gửi qua SMS |
+| Đăng nhập Google | Hoạt động khi đã cấu hình OAuth Client ID (xem [Cấu hình đăng nhập Google](#cấu-hình-đăng-nhập-google)) |
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có đăng nhập, đăng ký, đăng xuất và tự làm mới token; quên mật khẩu mới có giao diện; các màn hình khác chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; các màn hình nghiệp vụ chưa có |
 
 ## Công nghệ
 
@@ -121,7 +122,7 @@ foodhub_mobile/
 │   │   ├── models/               # ApiResponse, PageResponse
 │   │   └── widgets/              # Nút, ô nhập, trạng thái tải/lỗi/rỗng
 │   └── features/
-│       ├── auth/                 # Đăng nhập, đăng ký, quên mật khẩu
+│       ├── auth/                 # Chào mừng, đăng nhập (cả Google), đăng ký, quên mật khẩu bằng OTP
 │       ├── home/                 # Trang chủ
 │       ├── profile/              # Hồ sơ, đổi mật khẩu
 │       ├── address/              # Địa chỉ nhận hàng
@@ -191,8 +192,25 @@ Ví dụ đăng nhập:
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email": "admin@example.com", "password": "mat-khau-cua-ban"}'
+  -d '{"identifier": "admin@example.com", "password": "mat-khau-cua-ban"}'
 ```
+
+`identifier` nhận email hoặc số điện thoại (tên trường cũ `email` vẫn dùng được).
+
+### API tài khoản
+
+| Endpoint | Body | Kết quả |
+|---|---|---|
+| `POST /auth/register` | `email`, `password`, `fullName`, `phone`, `role` | Tạo tài khoản. Mật khẩu 8–100 ký tự, có cả chữ và số |
+| `POST /auth/login` | `identifier`, `password` | `accessToken`, `refreshToken`, `user` |
+| `POST /auth/google` | `idToken` (Google ID token lấy trên app) | Như đăng nhập. Lần đầu tự tạo tài khoản `CUSTOMER`; email trùng tài khoản có sẵn thì liên kết vào tài khoản đó |
+| `POST /auth/refresh` | `refreshToken` | Cặp token mới; refresh token cũ hết hiệu lực |
+| `POST /auth/logout` | `refreshToken` | Thu hồi refresh token (cần access token) |
+| `POST /auth/forgot-password` | `identifier` | Gửi mã 6 số đến email của tài khoản. Hiệu lực 10 phút, mỗi phút gửi tối đa 1 lần |
+| `POST /auth/verify-reset-code` | `identifier`, `code` | `resetToken` (hiệu lực 15 phút). Sai 5 lần thì mã bị hủy |
+| `POST /auth/reset-password` | `token`, `newPassword` | Đổi mật khẩu và đăng xuất mọi thiết bị |
+
+Mã lỗi riêng của tài khoản: `INVALID_CREDENTIALS` (401, sai tài khoản hoặc mật khẩu), `ACCOUNT_LOCKED` và `ACCOUNT_INACTIVE` (403, chỉ báo khi mật khẩu đúng), `EMAIL_EXISTS` và `PHONE_EXISTS` (409), `GOOGLE_TOKEN_INVALID`, `GOOGLE_EMAIL_UNVERIFIED` (401), `GOOGLE_LOGIN_DISABLED` (503, máy chủ chưa cấu hình Google), `RESET_CODE_INVALID`, `RESET_CODE_EXPIRED`, `RESET_CODE_LOCKED`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED` (400).
 
 Phần lớn API trả về cùng một cấu trúc. Riêng webhook thanh toán trả lời theo định dạng của từng cổng.
 
@@ -449,13 +467,59 @@ flutter run -d chrome
 
 Để chạy trên Android, mở máy ảo trong Android Studio hoặc cắm điện thoại đã bật USB debugging, rồi dùng `flutter run`.
 
-Ứng dụng mở vào trang đăng nhập. Bấm **Đăng ký ngay** để tạo tài khoản khách hàng, hoặc đăng nhập bằng tài khoản đã có. Thành công thì trang chủ hiện "Xin chào, ..."; lần sau mở app không phải đăng nhập lại.
+Ứng dụng mở vào trang chào mừng. Bấm **Tạo tài khoản mới** để đăng ký, rồi đăng nhập bằng email hoặc số điện thoại. Sau khi đăng nhập, app mở giao diện theo vai trò của tài khoản (khách hàng, nhà hàng, shipper hoặc quản trị); lần sau mở app không phải đăng nhập lại.
+
+Để thử **quên mật khẩu** khi chưa cấu hình email, chạy backend với `EXPOSE_RESET_TOKEN=true`: màn nhập mã sẽ hiện mã thử nghiệm kèm nút **Điền mã**. Nút **Tiếp tục với Google** cần cấu hình thêm, xem mục bên dưới.
 
 Ứng dụng mặc định gọi `http://localhost:8080/api/v1` (máy ảo Android: `http://10.0.2.2:8080/api/v1`). Với điện thoại thật cùng Wi-Fi, truyền địa chỉ IP của máy tính:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://<IP-may-tinh>:8080/api/v1
 ```
+
+### File cấu hình `.env`
+
+Thay vì đặt biến môi trường mỗi lần mở terminal, ghi chúng vào file `.env`:
+
+- **Backend:** `foodhub-backend/.env`. Backend tự đọc file này khi chạy `.\mvnw.cmd spring-boot:run` từ thư mục `foodhub-backend`. Biến đặt trong terminal vẫn được ưu tiên hơn file.
+- **Mobile:** `foodhub_mobile/.env`, đọc khi chạy `flutter run --dart-define-from-file=.env`.
+
+Chưa có file thì chép từ mẫu: `Copy-Item .env.example .env` (chạy trong từng thư mục). Mỗi dòng có dạng `KEY=giá trị`, không dùng dấu nháy. Hai file `.env` đã nằm trong `.gitignore` nên không bị đẩy lên Git; chỉ `.env.example` được commit.
+
+### Cấu hình đăng nhập Google
+
+Đăng nhập Google chạy trên Android và iOS. Cần làm một lần trên [Google Cloud Console](https://console.cloud.google.com/apis/credentials):
+
+1. Tạo project (hoặc dùng project có sẵn), vào **APIs & Services > OAuth consent screen** và điền thông tin ứng dụng.
+2. Vào **Credentials > Create credentials > OAuth client ID**, tạo 2 client:
+   - Loại **Web application**: đây là `GOOGLE_SERVER_CLIENT_ID`. Không cần điền redirect URI.
+   - Loại **Android**: package name `com.example.foodhub_mobile`, kèm mã SHA-1 của khóa ký. Lấy SHA-1 bản debug bằng lệnh `cd foodhub_mobile/android && ./gradlew signingReport` (Windows: `.\gradlew.bat signingReport`).
+   - Nếu chạy iOS, tạo thêm client loại **iOS** với bundle ID của app, rồi làm theo [hướng dẫn tích hợp iOS](https://pub.dev/packages/google_sign_in_ios#ios-integration) (thêm `GIDClientID` và URL scheme vào `ios/Runner/Info.plist`).
+3. Điền Web client ID vào `foodhub-backend/.env`: `GOOGLE_CLIENT_IDS=<Web client ID>` (nhiều ID thì cách nhau bằng dấu phẩy). Backend xác minh chữ ký, người phát hành, client ID và hạn của token.
+4. Điền cùng Web client ID vào `foodhub_mobile/.env`: `GOOGLE_SERVER_CLIENT_ID=<Web client ID>` (iOS thêm `GOOGLE_IOS_CLIENT_ID`), rồi chạy app:
+
+```bash
+cd foodhub_mobile
+flutter run --dart-define-from-file=.env
+```
+
+Trong VS Code, chọn cấu hình chạy **FoodHub mobile (.env)** rồi bấm F5 cũng được.
+
+Thiếu `GOOGLE_CLIENT_IDS` thì backend trả `GOOGLE_LOGIN_DISABLED`; thiếu `GOOGLE_SERVER_CLIENT_ID` thì app báo chưa cấu hình. Lỗi "cấu hình chưa đúng" trên Android thường do SHA-1 hoặc package name chưa khớp với client Android.
+
+### Cấu hình gửi email (mã đặt lại mật khẩu)
+
+Điền các biến SMTP vào `foodhub-backend/.env`. Ví dụ với Gmail (cần bật xác minh 2 bước và tạo [App Password](https://myaccount.google.com/apppasswords)):
+
+```properties
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=tai-khoan@gmail.com
+MAIL_PASSWORD=app-password-16-ky-tu
+MAIL_FROM=FoodHub <tai-khoan@gmail.com>
+```
+
+Không đặt `MAIL_HOST` thì backend không gửi email, chỉ ghi cảnh báo vào log.
 
 ### Dừng chương trình
 
@@ -518,7 +582,11 @@ flutter test
 | `JWT_ACCESS_EXPIRATION_MS` | `900000` (15 phút) | Thời hạn access token |
 | `JWT_REFRESH_EXPIRATION_MS` | `604800000` (7 ngày) | Thời hạn refresh token |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | trống | Tài khoản quản trị đầu tiên |
-| `EXPOSE_RESET_TOKEN` | `false` | Trả token đặt lại mật khẩu trong response, chỉ dùng khi dev |
+| `EXPOSE_RESET_TOKEN` | `false` | Trả mã đặt lại mật khẩu trong response (`devCode`), chỉ dùng khi dev |
+| `GOOGLE_CLIENT_IDS` | trống | OAuth client ID (loại Web) được chấp nhận khi đăng nhập Google; trống thì tắt |
+| `MAIL_HOST`, `MAIL_PORT` | trống, `587` | Máy chủ SMTP gửi mã đặt lại mật khẩu; trống thì không gửi |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | trống | Tài khoản SMTP |
+| `MAIL_FROM` | `FoodHub <no-reply@foodhub.local>` | Người gửi email |
 | `VNPAY_TMN_CODE` | trống | Mã website VNPAY; để trống thì không tạo link thanh toán |
 | `VNPAY_PAY_URL` | URL sandbox | Cổng thanh toán VNPAY |
 | `VNPAY_RETURN_URL` | `http://localhost:8080/payment-return` | Trang quay về sau khi thanh toán |

@@ -37,6 +37,14 @@ public class PasswordResetTokenEntity {
 	@Column(name = "token_hash", nullable = false, unique = true, length = 128)
 	private String tokenHash;
 
+	/** Hash of the 6-digit code sent by email; cleared once the code has been exchanged for the token. */
+	@Column(name = "otp_hash", length = 64)
+	private String otpHash;
+
+	/** Wrong codes entered so far. */
+	@Column(nullable = false)
+	private int attempts = 0;
+
 	@Column(name = "expires_at", nullable = false)
 	private Instant expiresAt;
 

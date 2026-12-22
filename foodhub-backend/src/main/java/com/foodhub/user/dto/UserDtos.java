@@ -5,10 +5,12 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import com.foodhub.auth.dto.AuthDtos;
 import com.foodhub.user.entity.RoleName;
 import com.foodhub.user.entity.UserStatus;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class UserDtos {
@@ -38,7 +40,8 @@ public final class UserDtos {
 
 	public record ChangePasswordRequest(
 			@NotBlank String currentPassword,
-			@NotBlank @Size(min = 6, max = 100) String newPassword
+			@NotBlank @Size(min = 8, max = 100, message = AuthDtos.PASSWORD_LENGTH_MESSAGE)
+			@Pattern(regexp = AuthDtos.PASSWORD_PATTERN, message = AuthDtos.PASSWORD_PATTERN_MESSAGE) String newPassword
 	) {
 	}
 

@@ -7,6 +7,7 @@ class AuthUser {
     required this.fullName,
     required this.phone,
     required this.roles,
+    this.avatarUrl,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
@@ -14,6 +15,7 @@ class AuthUser {
     email: json['email'] as String,
     fullName: json['fullName'] as String,
     phone: json['phone'] as String?,
+    avatarUrl: json['avatarUrl'] as String?,
     roles: [for (final code in json['roles'] as List) ?UserRole.fromCode(code)],
   );
 
@@ -21,13 +23,25 @@ class AuthUser {
   final String email;
   final String fullName;
   final String? phone;
+  final String? avatarUrl;
   final List<UserRole> roles;
+
+  /// Vai trò quyết định giao diện được mở; null khi máy chủ trả vai trò app chưa biết.
+  UserRole? get primaryRole {
+    for (final role in UserRole.priority) {
+      if (roles.contains(role)) return role;
+    }
+    return null;
+  }
+
+  bool hasRole(UserRole role) => roles.contains(role);
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'email': email,
     'fullName': fullName,
     'phone': phone,
+    'avatarUrl': avatarUrl,
     'roles': [for (final role in roles) role.code],
   };
 }

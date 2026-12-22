@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
+import '../../../../core/utils/validators.dart';
 
 /// Biểu tượng tô phở của FoodHub trên nền tròn màu cam.
 class BrandMark extends StatelessWidget {
@@ -234,4 +235,298 @@ void showNotConnected(BuildContext context) {
     ..showSnackBar(
       const SnackBar(content: Text('Chức năng chưa được kết nối máy chủ')),
     );
+}
+
+/// Đường kẻ có chữ "hoặc" ở giữa.
+class OrDivider extends StatelessWidget {
+  const OrDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: Divider(color: AppColors.mutedDark)),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            'hoặc',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+        ),
+        Expanded(child: Divider(color: AppColors.mutedDark)),
+      ],
+    );
+  }
+}
+
+/// Nút "Tiếp tục với Google" theo hướng dẫn nhận diện của Google: nền trắng, viền xám.
+class GoogleSignInButton extends StatelessWidget {
+  const GoogleSignInButton({
+    super.key,
+    required this.onPressed,
+    this.isLoading = false,
+  });
+
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: isLoading ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.text,
+        minimumSize: const Size.fromHeight(48),
+        side: const BorderSide(color: AppColors.mutedDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'BeVietnamPro',
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: isLoading
+          ? const SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            )
+          : const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _GoogleMark(),
+                SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Tiếp tục với Google',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Chữ "G" bốn màu của Google, vẽ bằng chữ để không cần thêm ảnh.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) => const SweepGradient(
+        colors: [
+          Color(0xFFEA4335),
+          Color(0xFFFBBC05),
+          Color(0xFF34A853),
+          Color(0xFF4285F4),
+          Color(0xFFEA4335),
+        ],
+        stops: [0.0, 0.3, 0.55, 0.8, 1.0],
+      ).createShader(bounds),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Thanh độ mạnh và danh sách tiêu chí của mật khẩu mới.
+class PasswordStrengthMeter extends StatelessWidget {
+  const PasswordStrengthMeter({super.key, required this.password});
+
+  final String password;
+
+  static const _colors = [
+    AppColors.mutedDark,
+    AppColors.error,
+    Color(0xFFF59E0B),
+    Color(0xFF2E7D32),
+    Color(0xFF1B6D24),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final strength = PasswordStrength(password);
+    final level = strength.level;
+    Widget rule(bool ok, String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(
+            ok ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 18,
+            color: ok ? const Color(0xFF2E7D32) : AppColors.hint,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                color: ok ? AppColors.text : AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      label: level == 0 ? null : 'Độ mạnh mật khẩu: ${strength.label}',
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.field,
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Độ mạnh mật khẩu',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (level > 0)
+                  Text(
+                    strength.label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _colors[level],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 1; i <= 4; i++) ...[
+                  if (i > 1) const SizedBox(width: 6),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i <= level
+                            ? _colors[level]
+                            : AppColors.mutedDark,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            rule(strength.hasLength, 'Tối thiểu 8 ký tự'),
+            rule(strength.hasLetter, 'Có ít nhất 1 chữ cái'),
+            rule(strength.hasDigit, 'Có ít nhất 1 chữ số (0-9)'),
+            rule(
+              strength.hasUpperOrSymbol,
+              'Nên có chữ in hoa hoặc ký tự đặc biệt (@, #, \$...)',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Thông báo kết quả bước trước, ví dụ "Đăng ký thành công".
+class SuccessMessage extends StatelessWidget {
+  const SuccessMessage(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_outline,
+              size: 20,
+              color: AppColors.onSuccess,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.onSuccess,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Biểu tượng tròn ở đầu các màn hình khôi phục mật khẩu.
+class AuthBadgeIcon extends StatelessWidget {
+  const AuthBadgeIcon({super.key, required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 88,
+          height: 88,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.primarySoft, width: 3),
+          ),
+          child: Icon(icon, size: 40, color: AppColors.primary),
+        ),
+        const Positioned(
+          right: -8,
+          bottom: -2,
+          child: CircleAvatar(
+            radius: 15,
+            backgroundColor: AppColors.success,
+            child: Icon(
+              Icons.verified_user_outlined,
+              size: 16,
+              color: AppColors.onSuccess,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

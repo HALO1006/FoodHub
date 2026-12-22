@@ -1,27 +1,35 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:foodhub_mobile/app/app.dart';
 import 'package:foodhub_mobile/app/router.dart';
 import 'package:foodhub_mobile/app/theme.dart';
+import 'package:foodhub_mobile/features/auth/data/google_auth.dart';
+import 'package:foodhub_mobile/features/auth/data/models/password_reset.dart';
+import 'package:foodhub_mobile/features/auth/presentation/pages/reset_password_page.dart';
+import 'package:foodhub_mobile/features/auth/presentation/pages/verify_code_page.dart';
 import 'package:foodhub_mobile/features/auth/presentation/state/auth_scope.dart';
 
 import '../../support/fake_backend.dart';
 
-void setScreen(WidgetTester tester, [Size size = const Size(390, 1100)]) {
+void setScreen(WidgetTester tester, [Size size = const Size(390, 1300)]) {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
 }
 
+/// Mở app khi chưa đăng nhập (trang chào mừng); [toLogin] đi tiếp đến trang đăng nhập.
 Future<FakeBackend> startApp(
   WidgetTester tester,
-  Reply Function(dynamic request) handler,
-) async {
+  Reply Function(RequestOptions request) handler, {
+  bool toLogin = true,
+}) async {
   setScreen(tester);
   final backend = FakeBackend(handler);
   await tester.pumpWidget(FoodHubApp(authController: backend.auth));
   await tester.pumpAndSettle();
+  if (toLogin) await tapButton(tester, 'Đăng nhập');
   return backend;
 }
 
@@ -47,9 +55,9 @@ Future<void> fill(WidgetTester tester, List<String> values) async {
 const validRegistration = [
   ' Nguyễn Văn A ',
   '+84 901 234 567',
-  'a@test.vn',
-  '12345678',
-  '12345678',
+  'A@Test.vn',
+  'secret123',
+  'secret123',
 ];
 
 void main() {
@@ -58,41 +66,68 @@ void main() {
       final backend = await startApp(tester, (_) => okReply(null));
       await fill(tester, ['abc', '']);
       await tapButton(tester, 'Đăng nhập');
-      expect(find.text('Email không đúng định dạng'), findsOneWidget);
+      expect(
+        find.text('Email hoặc số điện thoại không hợp lệ'),
+        findsOneWidget,
+      );
       expect(find.text('Vui lòng nhập mật khẩu'), findsOneWidget);
       expect(backend.requests, isEmpty);
     });
 
-    testWidgets('opens home, then logs out', (tester) async {
-      final backend = await startApp(tester, (r) => okReply(sessionJson(1)));
-      await fill(tester, [' a@test.vn ', 'secret']);
+    testWidgets('logs in with a phone number and opens the customer home', (
+      tester,
+    ) async {
+      final backend = await startApp(tester, (_) => okReply(sessionJson(1)));
+      await fill(tester, [' +84 901 234 567 ', 'secret']);
       await tapButton(tester, 'Đăng nhập');
-      expect(find.text('Xin chào, Nguyễn Văn A'), findsOneWidget);
+      expect(find.text('Xin chào, Nguyễn Văn A'), findsWidgets);
+      expect(find.text('Yêu thích'), findsOneWidget);
       expect(backend.requests.single.data, {
-        'email': 'a@test.vn',
+        'identifier': '0901234567',
         'password': 'secret',
       });
       expect(backend.storage.value, contains('refresh1'));
-
-      await tester.tap(find.byTooltip('Đăng xuất'));
-      await tester.pumpAndSettle();
-      expect(find.text('FoodHub Mobile'), findsOneWidget);
-      expect(backend.storage.value, isNull);
-      expect(backend.requests.last.data, {'refreshToken': 'refresh1'});
     });
+
+    for (final (role, title) in [
+      ('RESTAURANT', 'FoodHub Nhà hàng'),
+      ('SHIPPER', 'FoodHub Tài xế'),
+      ('ADMIN', 'FoodHub Quản trị'),
+    ]) {
+      testWidgets('opens the $role home', (tester) async {
+        await startApp(tester, (_) => okReply(sessionJson(1, [role])));
+        await fill(tester, ['a@test.vn', 'secret']);
+        await tapButton(tester, 'Đăng nhập');
+        expect(find.text(title), findsOneWidget);
+      });
+    }
 
     testWidgets('shows wrong credentials', (tester) async {
       final backend = await startApp(
         tester,
-        (_) => errorReply(401, 'UNAUTHORIZED', 'x'),
+        (_) => errorReply(401, 'INVALID_CREDENTIALS', 'x'),
       );
       await fill(tester, ['a@test.vn', 'wrong']);
       await tapButton(tester, 'Đăng nhập');
       expect(
-        find.textContaining('Email hoặc mật khẩu không đúng'),
+        find.text('Email/số điện thoại hoặc mật khẩu không đúng.'),
         findsOneWidget,
       );
       expect(backend.count('/auth/refresh'), 0);
+    });
+
+    testWidgets('shows a locked account', (tester) async {
+      await startApp(
+        tester,
+        (_) => errorReply(
+          403,
+          'ACCOUNT_LOCKED',
+          'Tài khoản đã bị khóa. Vui lòng liên hệ CSKH để được hỗ trợ',
+        ),
+      );
+      await fill(tester, ['a@test.vn', 'secret']);
+      await tapButton(tester, 'Đăng nhập');
+      expect(find.textContaining('Tài khoản đã bị khóa'), findsOneWidget);
     });
 
     testWidgets('shows a connection error and can retry', (tester) async {
@@ -103,7 +138,74 @@ void main() {
       expect(find.textContaining('Không kết nối được máy chủ'), findsOneWidget);
       backend.offline = false;
       await tapButton(tester, 'Đăng nhập');
-      expect(find.text('Xin chào, Nguyễn Văn A'), findsOneWidget);
+      expect(find.text('Xin chào, Nguyễn Văn A'), findsWidgets);
+    });
+
+    testWidgets('does not open a page of another role', (tester) async {
+      await startApp(tester, (_) => okReply(sessionJson(1)));
+      await fill(tester, ['a@test.vn', 'secret']);
+      await tapButton(tester, 'Đăng nhập');
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.pushNamed(AppRouter.adminHome);
+      await tester.pumpAndSettle();
+      expect(find.text('Bạn không có quyền truy cập'), findsOneWidget);
+      expect(find.text('FoodHub Quản trị'), findsNothing);
+      await tapButton(tester, 'Về trang của tôi');
+      expect(find.text('Yêu thích'), findsOneWidget);
+    });
+  });
+
+  group('google', () {
+    testWidgets('sends the ID token and opens the home', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(sessionJson(1)));
+      await tapText(tester, 'Tiếp tục với Google');
+      expect(backend.requests.single.path, '/auth/google');
+      expect(backend.requests.single.data, {'idToken': 'google-id-token'});
+      expect(find.text('Yêu thích'), findsOneWidget);
+    });
+
+    testWidgets('works from the welcome page too', (tester) async {
+      final backend = await startApp(
+        tester,
+        (_) => okReply(sessionJson(1, ['SHIPPER'])),
+        toLogin: false,
+      );
+      await tapText(tester, 'Tiếp tục với Google');
+      expect(backend.count('/auth/google'), 1);
+      expect(find.text('FoodHub Tài xế'), findsOneWidget);
+    });
+
+    testWidgets('does nothing when the user cancels', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(sessionJson(1)));
+      backend.google.idToken = null;
+      await tapText(tester, 'Tiếp tục với Google');
+      expect(backend.requests, isEmpty);
+      expect(find.text('Chào mừng trở lại!'), findsOneWidget);
+    });
+
+    testWidgets('shows a configuration problem', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(null));
+      backend.google.error = const GoogleAuthException('Chưa cấu hình Google');
+      await tapText(tester, 'Tiếp tục với Google');
+      expect(find.text('Chưa cấu hình Google'), findsOneWidget);
+      expect(backend.requests, isEmpty);
+    });
+
+    testWidgets('shows a rejection and forgets the Google account', (
+      tester,
+    ) async {
+      final backend = await startApp(
+        tester,
+        (_) => errorReply(
+          401,
+          'GOOGLE_TOKEN_INVALID',
+          'Phiên đăng nhập Google không hợp lệ',
+        ),
+      );
+      await tapText(tester, 'Tiếp tục với Google');
+      expect(find.text('Phiên đăng nhập Google không hợp lệ'), findsOneWidget);
+      expect(backend.google.signOuts, 1);
+      expect(backend.storage.value, isNull);
     });
   });
 
@@ -111,17 +213,29 @@ void main() {
     testWidgets('checks every field', (tester) async {
       final backend = await startApp(tester, (_) => okReply(null));
       await tapText(tester, 'Đăng ký ngay');
-      await fill(tester, ['', '123', '', '1234567', '12345678']);
+      await fill(tester, ['', '123', '', 'abcdefgh', '12345678']);
       await tapButton(tester, 'Đăng ký ngay');
       expect(find.text('Vui lòng nhập họ và tên'), findsOneWidget);
       expect(find.text('Số điện thoại không hợp lệ'), findsOneWidget);
       expect(find.text('Vui lòng nhập email'), findsOneWidget);
-      expect(find.text('Mật khẩu phải có ít nhất 8 ký tự'), findsOneWidget);
+      expect(find.text('Mật khẩu phải có cả chữ và số'), findsOneWidget);
       expect(find.text('Mật khẩu nhập lại không khớp'), findsOneWidget);
       expect(backend.requests, isEmpty);
     });
 
-    testWidgets('creates the account and logs in', (tester) async {
+    testWidgets('shows the password strength', (tester) async {
+      await startApp(tester, (_) => okReply(null));
+      await tapText(tester, 'Đăng ký ngay');
+      expect(find.text('Độ mạnh mật khẩu'), findsNothing);
+      await tester.enterText(find.byType(TextFormField).at(3), 'abc');
+      await tester.pump();
+      expect(find.text('Yếu'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(3), 'Secret123!abc');
+      await tester.pump();
+      expect(find.text('Rất mạnh'), findsOneWidget);
+    });
+
+    testWidgets('creates the account, then asks to log in', (tester) async {
       final backend = await startApp(
         tester,
         (_) => okReply(sessionJson(1), 201),
@@ -129,13 +243,20 @@ void main() {
       await tapText(tester, 'Đăng ký ngay');
       await fill(tester, validRegistration);
       await tapButton(tester, 'Đăng ký ngay');
-      expect(find.text('Xin chào, Nguyễn Văn A'), findsOneWidget);
       expect(backend.requests.single.data, {
         'fullName': 'Nguyễn Văn A',
         'phone': '0901234567',
         'email': 'a@test.vn',
-        'password': '12345678',
+        'password': 'secret123',
       });
+      expect(find.textContaining('Đăng ký thành công'), findsOneWidget);
+      expect(find.text('Chào mừng trở lại!'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'a@test.vn'), findsOneWidget);
+      expect(backend.storage.value, isNull);
+      // Quay lại thì về trang chào mừng, không về trang đăng ký.
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tạo tài khoản mới'), findsOneWidget);
     });
 
     testWidgets('requires accepting the terms', (tester) async {
@@ -169,49 +290,149 @@ void main() {
       await startApp(
         tester,
         (_) => errorReply(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ', {
-          'password': 'độ dài phải từ 6 đến 100',
+          'password': 'Mật khẩu phải có từ 8 đến 100 ký tự',
         }),
       );
       await tapText(tester, 'Đăng ký ngay');
       await fill(tester, validRegistration);
       await tapButton(tester, 'Đăng ký ngay');
-      expect(find.text('độ dài phải từ 6 đến 100'), findsOneWidget);
+      expect(find.text('Mật khẩu phải có từ 8 đến 100 ký tự'), findsOneWidget);
     });
   });
 
-  testWidgets('pages link to each other', (tester) async {
-    await startApp(tester, (_) => okReply(null));
-    await tapText(tester, 'Đăng ký ngay');
-    expect(find.text('Tạo tài khoản mới'), findsOneWidget);
-    await tapText(tester, 'Đăng nhập ngay');
-    await tapText(tester, 'Quên mật khẩu?');
-    expect(find.text('Gửi mã xác thực OTP'), findsOneWidget);
-    await tapText(tester, 'Email');
-    await tapText(tester, 'Gửi hướng dẫn');
-    expect(find.text('Vui lòng nhập email'), findsOneWidget);
-    await tapText(tester, 'Quay lại Đăng nhập');
-    expect(find.text('Chào mừng trở lại!'), findsOneWidget);
+  group('forgot password', () {
+    Reply recovery(RequestOptions r) => switch (r.path) {
+      '/auth/forgot-password' => okReply({
+        'message': 'Đã gửi',
+        'codeValidSeconds': 600,
+        'resendAfterSeconds': 60,
+        'devCode': '123456',
+      }),
+      '/auth/verify-reset-code' when r.data['code'] == '123456' => okReply({
+        'resetToken': 'reset-token',
+        'expiresInSeconds': 900,
+      }),
+      '/auth/verify-reset-code' => errorReply(
+        400,
+        'RESET_CODE_INVALID',
+        'Mã xác thực không đúng. Bạn còn 4 lần thử',
+      ),
+      '/auth/reset-password' => okReply(null),
+      _ => errorReply(404, 'ENDPOINT_NOT_FOUND', 'x'),
+    };
+
+    testWidgets('goes from the code to a new password, then to login', (
+      tester,
+    ) async {
+      final backend = await startApp(tester, recovery);
+      await tapText(tester, 'Quên mật khẩu?');
+      await tester.enterText(find.byType(TextFormField), ' A@Test.vn ');
+      await tapButton(tester, 'Gửi mã xác thực');
+      expect(backend.requests.last.data, {'identifier': 'a@test.vn'});
+      expect(find.text('Xác thực mã OTP'), findsWidgets);
+      expect(find.text('Chế độ phát triển: mã là 123456'), findsOneWidget);
+      expect(find.text('Gửi lại mã sau 01:00'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '000000');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('còn 4 lần thử'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pumpAndSettle();
+      expect(backend.requests.last.data, {
+        'identifier': 'a@test.vn',
+        'code': '123456',
+      });
+      expect(find.text('Tạo mật khẩu mới'), findsOneWidget);
+
+      await fill(tester, ['abcdefgh', 'abcdefgh']);
+      await tapButton(tester, 'Cập nhật mật khẩu');
+      expect(find.text('Mật khẩu phải có cả chữ và số'), findsOneWidget);
+      await fill(tester, ['newpass123', 'newpass12']);
+      await tapButton(tester, 'Cập nhật mật khẩu');
+      expect(find.text('Mật khẩu nhập lại không khớp'), findsOneWidget);
+      expect(backend.count('/auth/reset-password'), 0);
+
+      await fill(tester, ['newpass123', 'newpass123']);
+      await tapButton(tester, 'Cập nhật mật khẩu');
+      expect(backend.requests.last.data, {
+        'token': 'reset-token',
+        'newPassword': 'newpass123',
+      });
+      expect(
+        find.textContaining('Đặt lại mật khẩu thành công'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextFormField, 'a@test.vn'), findsOneWidget);
+    });
+
+    testWidgets('can send a new code after the countdown', (tester) async {
+      final backend = await startApp(tester, recovery);
+      await tapText(tester, 'Quên mật khẩu?');
+      await tapText(tester, 'Số điện thoại');
+      await tester.enterText(find.byType(TextFormField), '0901 234 567');
+      await tapButton(tester, 'Gửi mã xác thực');
+      expect(backend.requests.last.data, {'identifier': '0901234567'});
+      expect(find.text('Gửi lại mã'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 61));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Gửi lại mã');
+      expect(backend.count('/auth/forgot-password'), 2);
+      expect(find.textContaining('Đã gửi mã mới'), findsOneWidget);
+      expect(find.text('Gửi lại mã sau 01:00'), findsOneWidget);
+    });
+
+    testWidgets('validates the account before sending', (tester) async {
+      final backend = await startApp(tester, recovery);
+      await tapText(tester, 'Quên mật khẩu?');
+      await tapButton(tester, 'Gửi mã xác thực');
+      expect(find.text('Vui lòng nhập email'), findsOneWidget);
+      await tapText(tester, 'Quay lại Đăng nhập');
+      expect(find.text('Chào mừng trở lại!'), findsOneWidget);
+      expect(backend.requests, isEmpty);
+    });
   });
 
-  for (final route in [
-    AppRouter.login,
-    AppRouter.register,
-    AppRouter.forgotPassword,
-  ]) {
-    testWidgets('$route fits a small phone', (tester) async {
-      setScreen(tester, const Size(320, 568));
-      await tester.pumpWidget(
-        AuthScope(
-          controller: FakeBackend((_) => okReply(null)).auth,
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            initialRoute: route,
-            onGenerateRoute: AppRouter.onGenerateRoute,
-          ),
+  group('fits a small phone', () {
+    const request = ResetCodeRequest(
+      message: '',
+      codeValidSeconds: 600,
+      resendAfterSeconds: 60,
+    );
+    final pages = <String, Widget Function()>{
+      'verify code': () => const VerifyCodePage(
+        args: VerifyCodeArgs(identifier: 'a@test.vn', request: request),
+      ),
+      'reset password': () => const ResetPasswordPage(
+        args: ResetPasswordArgs(identifier: 'a@test.vn', token: 't'),
+      ),
+    };
+    for (final route in [
+      AppRouter.welcome,
+      AppRouter.login,
+      AppRouter.register,
+      AppRouter.forgotPassword,
+    ]) {
+      pages[route] = () => Builder(
+        builder: (context) => Navigator(
+          onGenerateRoute: (_) =>
+              AppRouter.onGenerateRoute(RouteSettings(name: route)),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
-  }
+    }
+    for (final MapEntry(key: name, value: page) in pages.entries) {
+      testWidgets(name, (tester) async {
+        setScreen(tester, const Size(320, 568));
+        await tester.pumpWidget(
+          AuthScope(
+            controller: FakeBackend((_) => okReply(null)).auth,
+            child: MaterialApp(theme: AppTheme.lightTheme, home: page()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

@@ -42,6 +42,10 @@ public class UserEntity {
 	@Column(name = "password_hash", nullable = false, length = 255)
 	private String passwordHash;
 
+	/** Google account identifier ("sub"), set once the account is linked to Sign in with Google. */
+	@Column(name = "google_id", unique = true, length = 255)
+	private String googleId;
+
 	@Column(name = "full_name", nullable = false, length = 150)
 	private String fullName;
 

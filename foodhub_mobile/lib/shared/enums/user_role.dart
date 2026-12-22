@@ -15,4 +15,7 @@ enum UserRole {
     }
     return null;
   }
+
+  /// Tài khoản có nhiều vai trò thì mở giao diện của vai trò đứng đầu danh sách này.
+  static const List<UserRole> priority = [admin, restaurant, shipper, customer];
 }
