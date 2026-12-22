@@ -1,6 +1,10 @@
 spring:
   application:
     name: foodhub-backend
+  # Reads secrets from foodhub-backend/.env (KEY=value per line, see .env.example) when started from that folder.
+  # Real environment variables take precedence over the file.
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/foodhub}
     username: ${DB_USERNAME:foodhub}
@@ -17,6 +21,22 @@ spring:
     # Databases created before Flyway are adopted: V1 is safe to run on an existing schema
     baseline-on-migrate: true
     baseline-version: 0
+    # A shared dev database may hold migrations applied from another branch (e.g. V3__assistant.sql);
+    # accept them instead of refusing to start. Changed checksums are still rejected.
+    ignore-migration-patterns: "*:missing"
+  # SMTP for the password reset code, e.g. Gmail: smtp.gmail.com, port 587, an App Password.
+  # Without MAIL_HOST no email is sent (use EXPOSE_RESET_TOKEN=true while developing).
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   cache:
     type: ${CACHE_TYPE:redis}
   data:
@@ -34,8 +54,12 @@ app:
     access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
     refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
   auth:
-    # Dev only: returns the reset token in the forgot-password response (no mail service yet)
+    # Dev only: returns the password reset code in the forgot-password response
     expose-reset-token: ${EXPOSE_RESET_TOKEN:false}
+    # Sign in with Google: OAuth client IDs (comma separated) whose ID tokens are accepted.
+    # Put the "Web application" client ID used as serverClientId in the app. Empty = Google login off.
+    google-client-ids: ${GOOGLE_CLIENT_IDS:}
+    mail-from: ${MAIL_FROM:FoodHub <no-reply@foodhub.local>}
   admin:
     # First admin account, created at startup when both values are set
     email: ${ADMIN_EMAIL:}

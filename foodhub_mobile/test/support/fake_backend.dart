@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:foodhub_mobile/core/network/api_client.dart';
 import 'package:foodhub_mobile/core/network/interceptors/auth_interceptor.dart';
 import 'package:foodhub_mobile/core/storage/session_store.dart';
+import 'package:foodhub_mobile/features/auth/data/google_auth.dart';
 import 'package:foodhub_mobile/features/auth/data/repositories/auth_repository.dart';
 import 'package:foodhub_mobile/features/auth/presentation/state/auth_controller.dart';
 
@@ -21,6 +22,22 @@ class MemoryStorage implements SecretStorage {
 
   @override
   Future<void> delete() async => value = null;
+}
+
+/// Google giả: [idToken] null nghĩa là người dùng hủy, [error] mô phỏng lỗi cấu hình.
+class FakeGoogleAuth implements GoogleAuth {
+  String? idToken = 'google-id-token';
+  GoogleAuthException? error;
+  int signOuts = 0;
+
+  @override
+  Future<String?> requestIdToken() async {
+    if (error != null) throw error!;
+    return idToken;
+  }
+
+  @override
+  Future<void> signOut() async => signOuts++;
 }
 
 typedef Reply = (int status, Object? body);
@@ -41,9 +58,11 @@ class FakeBackend implements HttpClientAdapter {
     dio.interceptors.add(AuthInterceptor(store: store, plainDio: plain));
     return ApiClient(dio);
   }();
+  final FakeGoogleAuth google = FakeGoogleAuth();
   late final AuthController auth = AuthController(
     store: store,
     repository: AuthRepository(api),
+    googleAuth: google,
   );
 
   int count(String path) => requests.where((r) => r.path == path).length;
@@ -83,10 +102,13 @@ const Map<String, dynamic> userJson = {
   'roles': ['CUSTOMER'],
 };
 
-Map<String, dynamic> sessionJson(int n) => {
+Map<String, dynamic> sessionJson(
+  int n, [
+  List<String> roles = const ['CUSTOMER'],
+]) => {
   'accessToken': 'access$n',
   'refreshToken': 'refresh$n',
-  'user': userJson,
+  'user': {...userJson, 'roles': roles},
 };
 
 Reply okReply(Object? data, [int status = 200]) =>

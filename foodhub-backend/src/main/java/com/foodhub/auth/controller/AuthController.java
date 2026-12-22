@@ -10,11 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.foodhub.auth.dto.AuthDtos.AuthResponse;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordRequest;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordResponse;
+import com.foodhub.auth.dto.AuthDtos.GoogleLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LogoutRequest;
 import com.foodhub.auth.dto.AuthDtos.RefreshTokenRequest;
 import com.foodhub.auth.dto.AuthDtos.RegisterRequest;
 import com.foodhub.auth.dto.AuthDtos.ResetPasswordRequest;
+import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeRequest;
+import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeResponse;
 import com.foodhub.auth.service.AuthService;
 import com.foodhub.common.response.ApiResponse;
 
@@ -38,6 +41,12 @@ public class AuthController {
 		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập thành công", authService.login(request)));
 	}
 
+	/** Body: the ID token the app received from Google Sign-In. Answers with FoodHub's own tokens. */
+	@PostMapping("/google")
+	public ResponseEntity<ApiResponse<AuthResponse>> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập Google thành công", authService.loginWithGoogle(request)));
+	}
+
 	@PostMapping("/refresh")
 	public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok("Làm mới token thành công", authService.refresh(request)));
@@ -54,6 +63,13 @@ public class AuthController {
 			@Valid @RequestBody ForgotPasswordRequest request
 	) {
 		return ResponseEntity.ok(ApiResponse.ok(authService.forgotPassword(request)));
+	}
+
+	@PostMapping("/verify-reset-code")
+	public ResponseEntity<ApiResponse<VerifyResetCodeResponse>> verifyResetCode(
+			@Valid @RequestBody VerifyResetCodeRequest request
+	) {
+		return ResponseEntity.ok(ApiResponse.ok("Mã xác thực hợp lệ", authService.verifyResetCode(request)));
 	}
 
 	@PostMapping("/reset-password")

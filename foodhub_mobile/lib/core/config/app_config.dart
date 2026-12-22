@@ -12,4 +12,15 @@ class AppConfig {
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return 'http://${androidEmulator ? '10.0.2.2' : 'localhost'}:8080/api/v1';
   }
+
+  /// OAuth client ID loại "Web application" trên Google Cloud; máy chủ chấp nhận token cấp cho ID này.
+  /// Truyền bằng `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+
+  /// OAuth client ID loại "iOS", chỉ cần khi chạy trên iPhone: `--dart-define=GOOGLE_IOS_CLIENT_ID=...`.
+  static const String googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+  );
 }

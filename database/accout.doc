@@ -1,2 +1,6 @@
 Email	admin@foodhub.vn
 Mật khẩu	Admin@123456
+
+
+chạy lệnh này r lấy key sha-1
+keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android

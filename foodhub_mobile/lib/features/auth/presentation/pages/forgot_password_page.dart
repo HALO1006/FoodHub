@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/theme.dart';
+import '../../../../core/exceptions/api_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_text_field.dart';
+import '../../../../shared/widgets/error_message.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import '../../data/models/password_reset.dart';
+import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
 
 enum _RecoveryMethod { phone, email }
 
+/// Bước 1/3 khôi phục mật khẩu: nhập email hoặc số điện thoại để nhận mã.
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
 
@@ -20,7 +26,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _formKey = GlobalKey<FormState>();
   final _phone = TextEditingController();
   final _email = TextEditingController();
-  _RecoveryMethod _method = _RecoveryMethod.phone;
+  _RecoveryMethod _method = _RecoveryMethod.email;
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -29,10 +37,33 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    // TODO: email gọi POST /auth/forgot-password; backend chưa hỗ trợ OTP qua điện thoại.
-    showNotConnected(context);
+  Future<void> _submit() async {
+    if (_loading || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    final identifier = Validators.normalizeIdentifier(
+      _method == _RecoveryMethod.phone ? _phone.text : _email.text,
+    );
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final request = await AuthScope.read(context)
+          .requestResetCode(identifier);
+      if (!mounted) return;
+      setState(() => _loading = false);
+      Navigator.pushNamed(
+        context,
+        AppRouter.verifyCode,
+        arguments: VerifyCodeArgs(identifier: identifier, request: request),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+    }
   }
 
   @override
@@ -46,17 +77,18 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         child: Column(
           children: [
             const SizedBox(height: 8),
-            const _RecoveryIcon(),
+            const AuthBadgeIcon(icon: Icons.lock_reset),
             const SizedBox(height: 10),
             const AuthHeading(
               title: 'Quên mật khẩu?',
-              subtitle: 'Đừng lo lắng! Nhập số điện thoại hoặc email liên kết với tài khoản FoodHub để nhận mã xác thực đặt lại mật khẩu.',
+              subtitle: 'Đừng lo lắng! Nhập email hoặc số điện thoại của tài khoản FoodHub để nhận mã xác thực đặt lại mật khẩu.',
             ),
             const SizedBox(height: 20),
             _MethodSwitch(
               method: _method,
               onChanged: (method) => setState(() {
                 _formKey.currentState?.reset();
+                _error = null;
                 _method = method;
               }),
             ),
@@ -66,7 +98,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 key: const ValueKey('phone'),
                 label: 'Số điện thoại đăng ký',
                 hint: '0912 345 678',
-                labelTrailing: const _OtpHint(),
                 prefix: const _CountryPrefix(),
                 controller: _phone,
                 validator: Validators.phone,
@@ -87,23 +118,13 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 onSubmitted: _submit,
               ),
             const SizedBox(height: 16),
-            _Notice(byPhone: byPhone),
+            const _Notice(),
             const SizedBox(height: 22),
+            if (_error != null) ErrorMessage(_error!),
             PrimaryButton(
-              label: byPhone ? 'Gửi mã xác thực OTP' : 'Gửi hướng dẫn',
+              label: 'Gửi mã xác thực',
+              isLoading: _loading,
               onPressed: _submit,
-            ),
-            const SizedBox(height: 22),
-            const _HotlinePill(),
-            const SizedBox(height: 16),
-            InfoCard(
-              color: AppColors.surface,
-              icon: Icons.support_agent,
-              iconBackground: AppColors.amberSoft,
-              iconColor: AppColors.text,
-              title: 'Không còn dùng số này?',
-              subtitle: 'Hỗ trợ khôi phục tài khoản trong 5 phút',
-              trailing: _HelpButton(onTap: () => showNotConnected(context)),
             ),
             const SizedBox(height: 16),
             TextButton.icon(
@@ -122,46 +143,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _RecoveryIcon extends StatelessWidget {
-  const _RecoveryIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primarySoft, width: 3),
-          ),
-          child: const Icon(
-            Icons.lock_reset,
-            size: 42,
-            color: AppColors.primary,
-          ),
-        ),
-        const Positioned(
-          right: -8,
-          bottom: -2,
-          child: CircleAvatar(
-            radius: 15,
-            backgroundColor: AppColors.success,
-            child: Icon(
-              Icons.verified_user_outlined,
-              size: 16,
-              color: AppColors.onSuccess,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -222,32 +203,10 @@ class _MethodSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          option(_RecoveryMethod.phone, Icons.phone, 'Số điện thoại'),
           option(_RecoveryMethod.email, Icons.alternate_email, 'Email'),
+          option(_RecoveryMethod.phone, Icons.phone, 'Số điện thoại'),
         ],
       ),
-    );
-  }
-}
-
-class _OtpHint extends StatelessWidget {
-  const _OtpHint();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Icon(Icons.bolt, size: 14, color: AppColors.primaryDark),
-        SizedBox(width: 2),
-        Text(
-          'Nhận OTP qua SMS / Zalo',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: AppColors.primaryDark,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -272,9 +231,7 @@ class _CountryPrefix extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({required this.byPhone});
-
-  final bool byPhone;
+  const _Notice();
 
   @override
   Widget build(BuildContext context) {
@@ -285,35 +242,23 @@ class _Notice extends StatelessWidget {
         color: AppColors.field,
         borderRadius: BorderRadius.circular(AppTheme.radius),
       ),
-      child: Row(
+      child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.info_outline,
-            size: 20,
-            color: AppColors.primaryDark,
-          ),
-          const SizedBox(width: 10),
+          Icon(Icons.info_outline, size: 20, color: AppColors.primaryDark),
+          SizedBox(width: 10),
           Expanded(
             child: Text.rich(
               TextSpan(
-                children: byPhone
-                    ? const [
-                        TextSpan(text: 'Mã OTP sẽ có hiệu lực trong vòng '),
-                        TextSpan(text: '60 giây', style: bold),
-                        TextSpan(
-                          text: ' và chỉ gửi đến số điện thoại đã được xác thực trước đó trên ứng dụng.',
-                        ),
-                      ]
-                    : const [
-                        TextSpan(
-                          text: 'Hướng dẫn đặt lại mật khẩu có hiệu lực trong ',
-                        ),
-                        TextSpan(text: '15 phút', style: bold),
-                        TextSpan(text: ' và chỉ gửi đến email đã đăng ký.'),
-                      ],
+                children: [
+                  TextSpan(text: 'Mã gồm 6 chữ số được gửi đến '),
+                  TextSpan(text: 'email đăng ký', style: bold),
+                  TextSpan(text: ' của tài khoản và có hiệu lực trong '),
+                  TextSpan(text: '10 phút', style: bold),
+                  TextSpan(text: '.'),
+                ],
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 height: 1.5,
                 color: AppColors.textSecondary,
@@ -321,66 +266,6 @@ class _Notice extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HotlinePill extends StatelessWidget {
-  const _HotlinePill();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.muted,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Text.rich(
-        TextSpan(
-          text: 'Gặp trở ngại khi lấy lại mật khẩu?  ',
-          children: [
-            TextSpan(
-              text: 'Gọi CSKH 1900 1234',
-              style: TextStyle(
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w600,
-                decoration: TextDecoration.underline,
-              ),
-            ),
-          ],
-        ),
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-      ),
-    );
-  }
-}
-
-class _HelpButton extends StatelessWidget {
-  const _HelpButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 74,
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          backgroundColor: AppColors.mutedDark,
-          foregroundColor: AppColors.primaryDark,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: const TextStyle(
-            fontFamily: 'BeVietnamPro',
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        child: const Text('Trợ giúp', textAlign: TextAlign.center),
       ),
     );
   }

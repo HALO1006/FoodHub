@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.foodhub.auth.repository.RefreshTokenRepository;
 import com.foodhub.common.exception.ApiException;
+import com.foodhub.common.util.PhoneUtils;
 import com.foodhub.security.SecurityUtils;
 import com.foodhub.user.dto.UserDtos.ChangePasswordRequest;
 import com.foodhub.user.dto.UserDtos.UpdateProfileRequest;
@@ -41,7 +42,7 @@ public class UserService {
 			user.setFullName(request.fullName().trim());
 		}
 		if (request.phone() != null) {
-			String normalizedPhone = request.phone().isBlank() ? null : request.phone().trim();
+			String normalizedPhone = PhoneUtils.normalize(request.phone());
 			if (normalizedPhone != null && !normalizedPhone.equals(user.getPhone())
 					&& userRepository.existsByPhone(normalizedPhone)) {
 				throw ApiException.conflict("PHONE_EXISTS", "Số điện thoại đã được sử dụng");

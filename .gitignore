@@ -47,3 +47,6 @@ docker-compose.override.yml
 /database/*.sql
 *.dump
 *.backup
+
+# Stitch UI designs (local only)
+/Note/

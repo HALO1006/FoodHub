@@ -8,10 +8,12 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/error_message.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import '../../data/models/password_reset.dart';
 import '../../data/models/register_request.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/google_login.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -20,7 +22,7 @@ class RegisterPage extends StatefulWidget {
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> {
+class _RegisterPageState extends State<RegisterPage> with GoogleLogin {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
@@ -37,6 +39,16 @@ class _RegisterPageState extends State<RegisterPage> {
   Map<String, String> _fieldErrors = const {};
 
   static const _formFields = {'fullName', 'phone', 'email', 'password'};
+
+  @override
+  void initState() {
+    super.initState();
+    // Thanh độ mạnh cập nhật theo từng ký tự.
+    _password.addListener(() => setState(() {}));
+  }
+
+  @override
+  void onGoogleStart() => setState(() => _error = null);
 
   @override
   void dispose() {
@@ -69,7 +81,7 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _submit() async {
-    if (_loading) return;
+    if (_loading || googleLoading) return;
     // Lỗi cũ của máy chủ không được chặn lần gửi mới.
     if (_fieldErrors.isNotEmpty) {
       setState(() => _fieldErrors = const {});
@@ -92,17 +104,26 @@ class _RegisterPageState extends State<RegisterPage> {
       _loading = true;
       _error = null;
     });
+    final email = _email.text.trim().toLowerCase();
     try {
       await AuthScope.read(context).register(
         RegisterRequest(
           fullName: _name.text.trim(),
           phone: Validators.normalizePhone(_phone.text),
-          email: _email.text.trim(),
+          email: email,
           password: _password.text,
         ),
       );
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (_) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.login,
+        ModalRoute.withName(AppRouter.welcome),
+        arguments: LoginArgs(
+          identifier: email,
+          message: 'Đăng ký thành công! Hãy đăng nhập để bắt đầu.',
+        ),
+      );
     } on ApiException catch (e) {
       if (mounted) _showError(e);
     }
@@ -178,7 +199,7 @@ class _RegisterPageState extends State<RegisterPage> {
             const SizedBox(height: 14),
             AppTextField(
               label: 'Mật khẩu',
-              hint: 'Ít nhất 8 ký tự',
+              hint: 'Ít nhất 8 ký tự, có chữ và số',
               icon: Icons.lock_outline,
               isPassword: true,
               controller: _password,
@@ -186,6 +207,10 @@ class _RegisterPageState extends State<RegisterPage> {
               onChanged: (_) => _clearFieldError('password'),
               validator: Validators.newPassword,
             ),
+            if (_password.text.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              PasswordStrengthMeter(password: _password.text),
+            ],
             const SizedBox(height: 14),
             AppTextField(
               label: 'Xác nhận mật khẩu',
@@ -237,11 +262,19 @@ class _RegisterPageState extends State<RegisterPage> {
               ],
             ),
             const SizedBox(height: 18),
-            if (_error != null) ErrorMessage(_error!),
+            if ((_error ?? googleError) != null)
+              ErrorMessage((_error ?? googleError)!),
             PrimaryButton(
               label: 'Đăng ký ngay',
               isLoading: _loading,
-              onPressed: _submit,
+              onPressed: googleLoading ? null : _submit,
+            ),
+            const SizedBox(height: 18),
+            const OrDivider(),
+            const SizedBox(height: 18),
+            GoogleSignInButton(
+              isLoading: googleLoading,
+              onPressed: _loading ? null : signInWithGoogle,
             ),
             const SizedBox(height: 22),
             const InfoCard(

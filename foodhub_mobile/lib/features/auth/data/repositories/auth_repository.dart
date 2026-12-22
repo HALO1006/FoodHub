@@ -1,5 +1,6 @@
 import '../../../../core/network/api_client.dart';
 import '../../../../shared/models/auth_session.dart';
+import '../models/password_reset.dart';
 import '../models/register_request.dart';
 
 class AuthRepository {
@@ -7,12 +8,18 @@ class AuthRepository {
 
   final ApiClient _api;
 
-  Future<AuthSession> login(String email, String password) async =>
+  /// [identifier]: email hoặc số điện thoại.
+  Future<AuthSession> login(String identifier, String password) async =>
       AuthSession.fromJson(
         await _api.post(
           '/auth/login',
-          body: {'email': email, 'password': password},
+          body: {'identifier': identifier, 'password': password},
         ),
+      );
+
+  Future<AuthSession> loginWithGoogle(String idToken) async =>
+      AuthSession.fromJson(
+        await _api.post('/auth/google', body: {'idToken': idToken}),
       );
 
   Future<AuthSession> register(RegisterRequest request) async =>
@@ -25,4 +32,26 @@ class AuthRepository {
 
   Future<void> logout(String refreshToken) =>
       _api.post('/auth/logout', body: {'refreshToken': refreshToken});
+
+  Future<ResetCodeRequest> forgotPassword(String identifier) async =>
+      ResetCodeRequest.fromJson(
+        await _api.post(
+          '/auth/forgot-password',
+          body: {'identifier': identifier},
+        ),
+      );
+
+  /// Trả về token dùng cho [resetPassword].
+  Future<String> verifyResetCode(String identifier, String code) async {
+    final data = await _api.post(
+      '/auth/verify-reset-code',
+      body: {'identifier': identifier, 'code': code},
+    );
+    return data['resetToken'] as String;
+  }
+
+  Future<void> resetPassword(String token, String newPassword) => _api.post(
+    '/auth/reset-password',
+    body: {'token': token, 'newPassword': newPassword},
+  );
 }

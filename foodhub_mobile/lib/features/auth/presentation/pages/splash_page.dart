@@ -4,7 +4,7 @@ import '../../../../app/router.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 
-/// Khôi phục phiên đăng nhập rồi mở trang chủ, hoặc trang đăng nhập nếu chưa có phiên.
+/// Khôi phục phiên đăng nhập rồi mở trang của vai trò, hoặc trang chào mừng nếu chưa có phiên.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -23,9 +23,11 @@ class _SplashPageState extends State<SplashPage> {
     final auth = AuthScope.read(context);
     await auth.restore();
     if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.pushReplacementNamed(AppRouter.home);
-    if (!auth.isLoggedIn) navigator.pushNamed(AppRouter.login);
+    if (auth.isLoggedIn) {
+      AppRouter.openHome(context);
+    } else {
+      Navigator.of(context).pushReplacementNamed(AppRouter.welcome);
+    }
   }
 
   @override

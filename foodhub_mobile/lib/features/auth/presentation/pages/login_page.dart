@@ -8,56 +8,76 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/error_message.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import '../../data/models/password_reset.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/google_login.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.args});
+
+  /// Tài khoản điền sẵn và thông báo từ bước trước (đăng ký, đặt lại mật khẩu, hết phiên).
+  final LoginArgs? args;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends State<LoginPage> with GoogleLogin {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  late final _identifier = TextEditingController(text: widget.args?.identifier);
   final _password = TextEditingController();
   bool _loading = false;
   String? _error;
+  late String? _notice = widget.args?.message;
+
+  bool get _busy => _loading || googleLoading;
 
   @override
   void dispose() {
-    _email.dispose();
+    _identifier.dispose();
     _password.dispose();
     super.dispose();
   }
 
+  @override
+  void onGoogleStart() => setState(() {
+    _error = null;
+    _notice = null;
+  });
+
+  static String _messageFor(ApiException e) => switch (e.code) {
+    'INVALID_CREDENTIALS' ||
+    'UNAUTHORIZED' => 'Email/số điện thoại hoặc mật khẩu không đúng.',
+    _ => e.message,
+  };
+
   Future<void> _submit() async {
-    if (_loading || !_formKey.currentState!.validate()) return;
+    if (_busy || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
+      _notice = null;
     });
     try {
-      await AuthScope.read(context).login(_email.text, _password.text);
+      await AuthScope.read(context).login(_identifier.text, _password.text);
       TextInput.finishAutofillContext();
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (_) => false);
+      AppRouter.openHome(context);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.isUnauthorized
-            ? 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.'
-            : e.message;
+        _error = _messageFor(e);
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final error = _error ?? googleError;
     return AuthScaffold(
       title: 'Đăng nhập',
       child: AutofillGroup(
@@ -94,14 +114,18 @@ class _LoginPageState extends State<LoginPage> {
                     'Đăng nhập để tiếp tục khám phá hàng ngàn món ngon gần bạn',
               ),
               const SizedBox(height: 20),
+              if (_notice != null) SuccessMessage(_notice!),
               AppTextField(
-                label: 'Email',
-                hint: 'vidu@email.com',
-                icon: Icons.mail_outline,
-                controller: _email,
-                validator: Validators.email,
+                label: 'Email hoặc số điện thoại',
+                hint: 'vidu@email.com hoặc 0901 234 567',
+                icon: Icons.person_outline,
+                controller: _identifier,
+                validator: Validators.identifier,
                 keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
+                autofillHints: const [
+                  AutofillHints.email,
+                  AutofillHints.telephoneNumber,
+                ],
               ),
               const SizedBox(height: 14),
               AppTextField(
@@ -119,8 +143,12 @@ class _LoginPageState extends State<LoginPage> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRouter.forgotPassword),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.pushNamed(
+                          context,
+                          AppRouter.forgotPassword,
+                        ),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.text,
                     padding: EdgeInsets.zero,
@@ -133,11 +161,18 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (_error != null) ErrorMessage(_error!),
+              if (error != null) ErrorMessage(error),
               PrimaryButton(
                 label: 'Đăng nhập',
                 isLoading: _loading,
-                onPressed: _submit,
+                onPressed: googleLoading ? null : _submit,
+              ),
+              const SizedBox(height: 18),
+              const OrDivider(),
+              const SizedBox(height: 18),
+              GoogleSignInButton(
+                isLoading: googleLoading,
+                onPressed: _loading ? null : signInWithGoogle,
               ),
               const SizedBox(height: 24),
               const InfoCard(
@@ -147,7 +182,7 @@ class _LoginPageState extends State<LoginPage> {
                 title: 'Giao siêu nhanh 20 phút',
                 subtitle: 'Hàng ngàn ưu đãi Freeship đang chờ bạn',
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               AuthSwitchLink(
                 question: 'Chưa có tài khoản?',
                 action: 'Đăng ký ngay',
