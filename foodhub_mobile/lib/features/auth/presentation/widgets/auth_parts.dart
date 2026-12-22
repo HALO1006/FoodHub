@@ -229,15 +229,6 @@ class AuthSwitchLink extends StatelessWidget {
   }
 }
 
-/// Giao diện chưa nối API: báo rõ thay vì giả vờ thành công.
-void showNotConnected(BuildContext context) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(content: Text('Chức năng chưa được kết nối máy chủ')),
-    );
-}
-
 /// Đường kẻ có chữ "hoặc" ở giữa.
 class OrDivider extends StatelessWidget {
   const OrDivider({super.key});

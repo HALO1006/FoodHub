@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/data/models/password_reset.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
+import '../features/auth/presentation/pages/legal_page.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/reset_password_page.dart';
@@ -23,6 +24,9 @@ class AppRouter {
   static const String forgotPassword = '/forgot-password';
   static const String verifyCode = '/forgot-password/verify';
   static const String resetPassword = '/forgot-password/reset';
+
+  static const String terms = '/terms';
+  static const String privacy = '/privacy';
 
   static const String customerHome = '/customer';
   static const String restaurantHome = '/restaurant';
@@ -56,6 +60,8 @@ class AppRouter {
         resetPassword when args is ResetPasswordArgs => ResetPasswordPage(
           args: args,
         ),
+        terms => const LegalPage(document: LegalDocument.terms),
+        privacy => const LegalPage(document: LegalDocument.privacy),
         customerHome => _shell(UserRole.customer),
         restaurantHome => _shell(UserRole.restaurant),
         shipperHome => _shell(UserRole.shipper),
