@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.foodhub.auth.dto.AuthDtos.AuthResponse;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordRequest;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordResponse;
+import com.foodhub.auth.dto.AuthDtos.GithubLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.GoogleLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LogoutRequest;
@@ -45,6 +46,12 @@ public class AuthController {
 	@PostMapping("/google")
 	public ResponseEntity<ApiResponse<AuthResponse>> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập Google thành công", authService.loginWithGoogle(request)));
+	}
+
+	/** Body: the code the app received from GitHub and its PKCE verifier. Answers with FoodHub's own tokens. */
+	@PostMapping("/github")
+	public ResponseEntity<ApiResponse<AuthResponse>> loginWithGithub(@Valid @RequestBody GithubLoginRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok("Đăng nhập GitHub thành công", authService.loginWithGithub(request)));
 	}
 
 	@PostMapping("/refresh")

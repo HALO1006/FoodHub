@@ -44,6 +44,14 @@ public final class AuthDtos {
 	) {
 	}
 
+	/** {@code code}: what GitHub gave the app; {@code codeVerifier}: the PKCE secret the app created for it. */
+	public record GithubLoginRequest(
+			@NotBlank(message = "Thiếu mã đăng nhập GitHub") @Size(max = 255) String code,
+			@NotBlank(message = "Thiếu mã kiểm tra PKCE")
+			@Pattern(regexp = "^[A-Za-z0-9._~-]{43,128}$", message = "Mã kiểm tra PKCE không hợp lệ") String codeVerifier
+	) {
+	}
+
 	public record RefreshTokenRequest(
 			@NotBlank String refreshToken
 	) {

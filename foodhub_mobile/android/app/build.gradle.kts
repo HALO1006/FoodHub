@@ -29,6 +29,17 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Shared debug key committed with the project, so every machine signs with the same SHA-1.
+        // Google Sign-In then only needs that SHA-1 registered once. Never use it to publish the app.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

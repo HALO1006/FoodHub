@@ -1,5 +1,6 @@
 import '../../../../core/network/api_client.dart';
 import '../../../../shared/models/auth_session.dart';
+import '../github_auth.dart';
 import '../models/password_reset.dart';
 import '../models/register_request.dart';
 
@@ -21,6 +22,18 @@ class AuthRepository {
       AuthSession.fromJson(
         await _api.post('/auth/google', body: {'idToken': idToken}),
       );
+
+  Future<AuthSession> loginWithGithub(
+    GithubAuthorization authorization,
+  ) async => AuthSession.fromJson(
+    await _api.post(
+      '/auth/github',
+      body: {
+        'code': authorization.code,
+        'codeVerifier': authorization.codeVerifier,
+      },
+    ),
+  );
 
   Future<AuthSession> register(RegisterRequest request) async =>
       AuthSession.fromJson(

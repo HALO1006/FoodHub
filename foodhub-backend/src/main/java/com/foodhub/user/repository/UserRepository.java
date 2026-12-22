@@ -36,6 +36,9 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
 	@EntityGraph(attributePaths = { "userRoles", "userRoles.role" })
 	Optional<UserEntity> findWithRolesByGoogleId(String googleId);
 
+	@EntityGraph(attributePaths = { "userRoles", "userRoles.role" })
+	Optional<UserEntity> findWithRolesByGithubId(String githubId);
+
 	/** Serializes per-user mutations such as cart changes and checkout. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT u FROM UserEntity u WHERE u.id = :id")

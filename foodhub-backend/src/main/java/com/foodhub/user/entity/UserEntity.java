@@ -46,6 +46,10 @@ public class UserEntity {
 	@Column(name = "google_id", unique = true, length = 255)
 	private String googleId;
 
+	/** GitHub account identifier, set once the account is linked to Sign in with GitHub. */
+	@Column(name = "github_id", unique = true, length = 255)
+	private String githubId;
+
 	@Column(name = "full_name", nullable = false, length = 150)
 	private String fullName;
 

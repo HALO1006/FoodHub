@@ -5,7 +5,7 @@ FoodHub là hệ thống đặt và giao đồ ăn trực tuyến. Khách hàng 
 Dự án gồm hai phần:
 
 - **`foodhub-backend`**: REST API viết bằng Spring Boot, dùng PostgreSQL và Redis. Đã có luồng đặt hàng đầy đủ, từ đăng ký tài khoản đến giao hàng thành công.
-- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đầy đủ phần tài khoản (đăng ký, đăng nhập bằng email/số điện thoại hoặc Google, quên mật khẩu bằng mã OTP, điều hướng theo vai trò); các chức năng khác đang phát triển.
+- **`foodhub_mobile`**: ứng dụng Flutter. Đã có đầy đủ phần tài khoản (đăng ký, đăng nhập bằng email/số điện thoại, Google hoặc GitHub, quên mật khẩu bằng mã OTP, điều hướng theo vai trò); các chức năng khác đang phát triển.
 
 > Muốn chạy chương trình ngay? Xem [Hướng dẫn cài đặt và chạy](#hướng-dẫn-cài-đặt-và-chạy) ở cuối trang.
 
@@ -45,10 +45,11 @@ Dự án gồm hai phần:
 | Thanh toán MoMo | Đã xác minh IPN; chưa tạo link thanh toán |
 | Đặt lại mật khẩu | Mã OTP 6 số gửi qua email (cần cấu hình SMTP); chưa gửi qua SMS |
 | Đăng nhập Google | Hoạt động khi đã cấu hình OAuth Client ID (xem [Cấu hình đăng nhập Google](#cấu-hình-đăng-nhập-google)) |
+| Đăng nhập GitHub | Hoạt động khi đã cấu hình OAuth App (xem [Cấu hình đăng nhập GitHub](#cấu-hình-đăng-nhập-github)) |
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; các màn hình nghiệp vụ chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; các màn hình nghiệp vụ chưa có |
 
 ## Công nghệ
 
@@ -122,7 +123,7 @@ foodhub_mobile/
 │   │   ├── models/               # ApiResponse, PageResponse
 │   │   └── widgets/              # Nút, ô nhập, trạng thái tải/lỗi/rỗng
 │   └── features/
-│       ├── auth/                 # Chào mừng, đăng nhập (cả Google), đăng ký, quên mật khẩu bằng OTP
+│       ├── auth/                 # Chào mừng, đăng nhập (cả Google, GitHub), đăng ký, quên mật khẩu bằng OTP
 │       ├── home/                 # Trang chủ
 │       ├── profile/              # Hồ sơ, đổi mật khẩu
 │       ├── address/              # Địa chỉ nhận hàng
@@ -204,13 +205,14 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 | `POST /auth/register` | `email`, `password`, `fullName`, `phone`, `role` | Tạo tài khoản. Mật khẩu 8–100 ký tự, có cả chữ và số |
 | `POST /auth/login` | `identifier`, `password` | `accessToken`, `refreshToken`, `user` |
 | `POST /auth/google` | `idToken` (Google ID token lấy trên app) | Như đăng nhập. Lần đầu tự tạo tài khoản `CUSTOMER`; email trùng tài khoản có sẵn thì liên kết vào tài khoản đó |
+| `POST /auth/github` | `code` (mã GitHub cấp cho app), `codeVerifier` (PKCE) | Như đăng nhập. Tạo hoặc liên kết tài khoản giống Google, theo email chính đã xác minh trên GitHub |
 | `POST /auth/refresh` | `refreshToken` | Cặp token mới; refresh token cũ hết hiệu lực |
 | `POST /auth/logout` | `refreshToken` | Thu hồi refresh token (cần access token) |
 | `POST /auth/forgot-password` | `identifier` | Gửi mã 6 số đến email của tài khoản. Hiệu lực 10 phút, mỗi phút gửi tối đa 1 lần |
 | `POST /auth/verify-reset-code` | `identifier`, `code` | `resetToken` (hiệu lực 15 phút). Sai 5 lần thì mã bị hủy |
 | `POST /auth/reset-password` | `token`, `newPassword` | Đổi mật khẩu và đăng xuất mọi thiết bị |
 
-Mã lỗi riêng của tài khoản: `INVALID_CREDENTIALS` (401, sai tài khoản hoặc mật khẩu), `ACCOUNT_LOCKED` và `ACCOUNT_INACTIVE` (403, chỉ báo khi mật khẩu đúng), `EMAIL_EXISTS` và `PHONE_EXISTS` (409), `GOOGLE_TOKEN_INVALID`, `GOOGLE_EMAIL_UNVERIFIED` (401), `GOOGLE_LOGIN_DISABLED` (503, máy chủ chưa cấu hình Google), `RESET_CODE_INVALID`, `RESET_CODE_EXPIRED`, `RESET_CODE_LOCKED`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED` (400).
+Mã lỗi riêng của tài khoản: `INVALID_CREDENTIALS` (401, sai tài khoản hoặc mật khẩu), `ACCOUNT_LOCKED` và `ACCOUNT_INACTIVE` (403, chỉ báo khi mật khẩu đúng), `EMAIL_EXISTS` và `PHONE_EXISTS` (409), `GOOGLE_TOKEN_INVALID`, `GOOGLE_EMAIL_UNVERIFIED` (401), `GOOGLE_LOGIN_DISABLED` (503, máy chủ chưa cấu hình Google), `GITHUB_CODE_INVALID`, `GITHUB_EMAIL_UNVERIFIED` (401), `GITHUB_ACCOUNT_CONFLICT` (409), `GITHUB_LOGIN_DISABLED`, `GITHUB_LOGIN_MISCONFIGURED`, `GITHUB_UNAVAILABLE` (503), `RESET_CODE_INVALID`, `RESET_CODE_EXPIRED`, `RESET_CODE_LOCKED`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED` (400).
 
 Phần lớn API trả về cùng một cấu trúc. Riêng webhook thanh toán trả lời theo định dạng của từng cổng.
 
@@ -488,12 +490,14 @@ Chưa có file thì chép từ mẫu: `Copy-Item .env.example .env` (chạy tron
 
 ### Cấu hình đăng nhập Google
 
-Đăng nhập Google chạy trên Android và iOS. Cần làm một lần trên [Google Cloud Console](https://console.cloud.google.com/apis/credentials):
+Project dùng chung khóa ký debug `foodhub_mobile/android/app/debug.keystore` (đã commit), nên mọi máy build ra app có cùng SHA-1. **Máy mới chỉ cần `foodhub-backend/.env`**, không phải lấy hay đăng ký SHA-1. Client ID của app đã có giá trị mặc định trong `foodhub_mobile/lib/core/config/app_config.dart` nên chạy `flutter run` là đủ; `foodhub_mobile/.env` chỉ cần khi muốn dùng giá trị khác. Nếu điện thoại hoặc máy ảo đang có bản FoodHub ký bằng khóa khác thì gỡ app đó trước khi cài. Không dùng khóa này để phát hành app.
+
+Đăng nhập Google chạy trên Android và iOS. Bước 1 và 2 chỉ làm một lần cho cả nhóm trên [Google Cloud Console](https://console.cloud.google.com/apis/credentials):
 
 1. Tạo project (hoặc dùng project có sẵn), vào **APIs & Services > OAuth consent screen** và điền thông tin ứng dụng.
 2. Vào **Credentials > Create credentials > OAuth client ID**, tạo 2 client:
    - Loại **Web application**: đây là `GOOGLE_SERVER_CLIENT_ID`. Không cần điền redirect URI.
-   - Loại **Android**: package name `com.example.foodhub_mobile`, kèm mã SHA-1 của khóa ký. Lấy SHA-1 bản debug bằng lệnh `cd foodhub_mobile/android && ./gradlew signingReport` (Windows: `.\gradlew.bat signingReport`).
+   - Loại **Android**: package name `com.example.foodhub_mobile`, kèm SHA-1 của khóa debug dùng chung: `53:79:0E:80:0D:30:BE:C2:33:7C:5E:D6:A7:2F:15:78:B2:2C:6B:AD`.
    - Nếu chạy iOS, tạo thêm client loại **iOS** với bundle ID của app, rồi làm theo [hướng dẫn tích hợp iOS](https://pub.dev/packages/google_sign_in_ios#ios-integration) (thêm `GIDClientID` và URL scheme vào `ios/Runner/Info.plist`).
 3. Điền Web client ID vào `foodhub-backend/.env`: `GOOGLE_CLIENT_IDS=<Web client ID>` (nhiều ID thì cách nhau bằng dấu phẩy). Backend xác minh chữ ký, người phát hành, client ID và hạn của token.
 4. Điền cùng Web client ID vào `foodhub_mobile/.env`: `GOOGLE_SERVER_CLIENT_ID=<Web client ID>` (iOS thêm `GOOGLE_IOS_CLIENT_ID`), rồi chạy app:
@@ -506,6 +510,18 @@ flutter run --dart-define-from-file=.env
 Trong VS Code, chọn cấu hình chạy **FoodHub mobile (.env)** rồi bấm F5 cũng được.
 
 Thiếu `GOOGLE_CLIENT_IDS` thì backend trả `GOOGLE_LOGIN_DISABLED`; thiếu `GOOGLE_SERVER_CLIENT_ID` thì app báo chưa cấu hình. Lỗi "cấu hình chưa đúng" trên Android thường do SHA-1 hoặc package name chưa khớp với client Android.
+
+### Cấu hình đăng nhập GitHub
+
+Đăng nhập GitHub mở trình duyệt nên không cần SHA-1. Bước 1 và 2 chỉ làm một lần cho cả nhóm; máy mới chỉ cần `foodhub-backend/.env`.
+
+1. Vào [GitHub Developer settings > OAuth Apps](https://github.com/settings/developers), chọn **New OAuth App**. **Homepage URL** điền địa chỉ repo, **Authorization callback URL** điền đúng `foodhub://oauth/github`.
+2. Chép **Client ID**, rồi bấm **Generate a new client secret** và chép secret.
+3. Điền vào `foodhub-backend/.env`: `GITHUB_CLIENT_ID=<Client ID>` và `GITHUB_CLIENT_SECRET=<Client secret>`.
+4. Nếu tạo OAuth App mới, đổi Client ID mặc định trong `app_config.dart` hoặc điền `GITHUB_CLIENT_ID=<Client ID>` vào `foodhub_mobile/.env`. **Không** đưa client secret vào app.
+5. Khởi động lại backend và chạy lại app.
+
+App nhận mã từ GitHub, backend đổi mã đó (kèm PKCE và client secret) lấy thông tin tài khoản. Token của GitHub chỉ dùng một lần để đọc hồ sơ, không được lưu.
 
 ### Cấu hình gửi email (mã đặt lại mật khẩu)
 
@@ -584,6 +600,7 @@ flutter test
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | trống | Tài khoản quản trị đầu tiên |
 | `EXPOSE_RESET_TOKEN` | `false` | Trả mã đặt lại mật khẩu trong response (`devCode`), chỉ dùng khi dev |
 | `GOOGLE_CLIENT_IDS` | trống | OAuth client ID (loại Web) được chấp nhận khi đăng nhập Google; trống thì tắt |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | trống | OAuth App của GitHub; thiếu một trong hai thì tắt đăng nhập GitHub |
 | `MAIL_HOST`, `MAIL_PORT` | trống, `587` | Máy chủ SMTP gửi mã đặt lại mật khẩu; trống thì không gửi |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | trống | Tài khoản SMTP |
 | `MAIL_FROM` | `FoodHub <no-reply@foodhub.local>` | Người gửi email |
