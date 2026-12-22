@@ -4,6 +4,7 @@ import '../../../../app/router.dart';
 import '../../../../app/theme.dart';
 import '../../../../shared/widgets/error_message.dart';
 import '../widgets/auth_parts.dart';
+import '../widgets/legal_links.dart';
 import '../widgets/social_login.dart';
 
 /// Màn hình đầu tiên khi chưa đăng nhập.
@@ -82,8 +83,8 @@ class _WelcomePageState extends State<WelcomePage> with SocialLogin {
                             onSelected: signInWith,
                           ),
                           const SizedBox(height: 18),
-                          const Text(
-                            'Bằng việc tiếp tục, bạn đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của FoodHub.',
+                          const LegalLinks(
+                            prefix: 'Bằng việc tiếp tục, bạn đồng ý với ',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,

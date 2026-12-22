@@ -239,6 +239,31 @@ void main() {
     });
   });
 
+  group('legal pages', () {
+    testWidgets('open from the welcome page', (tester) async {
+      await startApp(tester, (_) => okReply(null), toLogin: false);
+      await tester.tapOnText(find.textRange.ofSubstring('Chính sách bảo mật'));
+      await tester.pumpAndSettle();
+      expect(find.text('1. Thông tin được thu thập'), findsOneWidget);
+    });
+
+    testWidgets('open from the form and keep what was typed', (tester) async {
+      await startApp(tester, (_) => okReply(null));
+      await tapText(tester, 'Đăng ký ngay');
+      await fill(tester, validRegistration);
+      final terms = find.textRange.ofSubstring('Điều khoản dịch vụ');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tapOnText(terms);
+      await tester.pumpAndSettle();
+      expect(find.text('1. Phạm vi'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('A@Test.vn'), findsOneWidget);
+    });
+  });
+
   group('register', () {
     testWidgets('checks every field', (tester) async {
       final backend = await startApp(tester, (_) => okReply(null));

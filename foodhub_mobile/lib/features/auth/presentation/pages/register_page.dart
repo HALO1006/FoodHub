@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router.dart';
@@ -13,6 +12,7 @@ import '../../data/models/register_request.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/legal_links.dart';
 import '../widgets/social_login.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -29,8 +29,6 @@ class _RegisterPageState extends State<RegisterPage> with SocialLogin {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  late final _openDocument = TapGestureRecognizer()
-    ..onTap = () => showNotConnected(context);
   bool _accepted = true;
   bool _loading = false;
   String? _error;
@@ -55,7 +53,6 @@ class _RegisterPageState extends State<RegisterPage> with SocialLogin {
     for (final controller in [_name, _phone, _email, _password, _confirm]) {
       controller.dispose();
     }
-    _openDocument.dispose();
     super.dispose();
   }
 
@@ -131,10 +128,6 @@ class _RegisterPageState extends State<RegisterPage> with SocialLogin {
 
   @override
   Widget build(BuildContext context) {
-    const link = TextStyle(
-      color: AppColors.primary,
-      fontWeight: FontWeight.w500,
-    );
     return AuthScaffold(
       title: 'Đăng ký',
       child: Form(
@@ -237,27 +230,8 @@ class _RegisterPageState extends State<RegisterPage> with SocialLogin {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      text: 'Tôi đồng ý với ',
-                      children: [
-                        TextSpan(
-                          text: 'Điều khoản dịch vụ',
-                          style: link,
-                          recognizer: _openDocument,
-                        ),
-                        const TextSpan(text: ' và '),
-                        TextSpan(
-                          text: 'Chính sách bảo mật',
-                          style: link,
-                          recognizer: _openDocument,
-                        ),
-                        const TextSpan(text: ' của FoodHub'),
-                      ],
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
+                const Expanded(
+                  child: LegalLinks(prefix: 'Tôi đồng ý với '),
                 ),
               ],
             ),
