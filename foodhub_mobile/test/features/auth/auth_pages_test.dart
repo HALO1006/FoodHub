@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:foodhub_mobile/app/app.dart';
 import 'package:foodhub_mobile/app/router.dart';
 import 'package:foodhub_mobile/app/theme.dart';
+import 'package:foodhub_mobile/features/auth/data/github_auth.dart';
 import 'package:foodhub_mobile/features/auth/data/google_auth.dart';
 import 'package:foodhub_mobile/features/auth/data/models/password_reset.dart';
 import 'package:foodhub_mobile/features/auth/presentation/pages/reset_password_page.dart';
@@ -206,6 +207,35 @@ void main() {
       expect(find.text('Phiên đăng nhập Google không hợp lệ'), findsOneWidget);
       expect(backend.google.signOuts, 1);
       expect(backend.storage.value, isNull);
+    });
+  });
+
+  group('github', () {
+    testWidgets('sends the code and opens the home', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(sessionJson(1)));
+      await tapText(tester, 'Tiếp tục với GitHub');
+      expect(backend.requests.single.path, '/auth/github');
+      expect(backend.requests.single.data, {
+        'code': 'github-code',
+        'codeVerifier': 'verifier',
+      });
+      expect(find.text('Yêu thích'), findsOneWidget);
+    });
+
+    testWidgets('does nothing when the user cancels', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(sessionJson(1)));
+      backend.github.authorization = null;
+      await tapText(tester, 'Tiếp tục với GitHub');
+      expect(backend.requests, isEmpty);
+      expect(find.text('Chào mừng trở lại!'), findsOneWidget);
+    });
+
+    testWidgets('shows a configuration problem', (tester) async {
+      final backend = await startApp(tester, (_) => okReply(null));
+      backend.github.error = const GithubAuthException('Chưa cấu hình GitHub');
+      await tapText(tester, 'Tiếp tục với GitHub');
+      expect(find.text('Chưa cấu hình GitHub'), findsOneWidget);
+      expect(backend.requests, isEmpty);
     });
   });
 

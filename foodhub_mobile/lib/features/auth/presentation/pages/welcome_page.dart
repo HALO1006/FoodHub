@@ -4,7 +4,7 @@ import '../../../../app/router.dart';
 import '../../../../app/theme.dart';
 import '../../../../shared/widgets/error_message.dart';
 import '../widgets/auth_parts.dart';
-import '../widgets/google_login.dart';
+import '../widgets/social_login.dart';
 
 /// Màn hình đầu tiên khi chưa đăng nhập.
 class WelcomePage extends StatefulWidget {
@@ -14,7 +14,7 @@ class WelcomePage extends StatefulWidget {
   State<WelcomePage> createState() => _WelcomePageState();
 }
 
-class _WelcomePageState extends State<WelcomePage> with GoogleLogin {
+class _WelcomePageState extends State<WelcomePage> with SocialLogin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -36,9 +36,9 @@ class _WelcomePageState extends State<WelcomePage> with GoogleLogin {
                       const SizedBox(height: 28),
                       Column(
                         children: [
-                          if (googleError != null) ErrorMessage(googleError!),
+                          if (socialError != null) ErrorMessage(socialError!),
                           FilledButton(
-                            onPressed: googleLoading
+                            onPressed: socialBusy
                                 ? null
                                 : () => Navigator.pushNamed(
                                     context,
@@ -48,7 +48,7 @@ class _WelcomePageState extends State<WelcomePage> with GoogleLogin {
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton(
-                            onPressed: googleLoading
+                            onPressed: socialBusy
                                 ? null
                                 : () => Navigator.pushNamed(
                                     context,
@@ -77,9 +77,9 @@ class _WelcomePageState extends State<WelcomePage> with GoogleLogin {
                           const SizedBox(height: 20),
                           const OrDivider(),
                           const SizedBox(height: 20),
-                          GoogleSignInButton(
-                            isLoading: googleLoading,
-                            onPressed: signInWithGoogle,
+                          SocialLoginButtons(
+                            loading: socialLoading,
+                            onSelected: signInWith,
                           ),
                           const SizedBox(height: 18),
                           const Text(

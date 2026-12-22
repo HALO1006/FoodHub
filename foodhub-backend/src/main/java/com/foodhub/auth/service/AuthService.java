@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.foodhub.auth.dto.AuthDtos.AuthResponse;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordRequest;
 import com.foodhub.auth.dto.AuthDtos.ForgotPasswordResponse;
+import com.foodhub.auth.dto.AuthDtos.GithubLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.GoogleLoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LoginRequest;
 import com.foodhub.auth.dto.AuthDtos.LogoutRequest;
@@ -27,6 +28,8 @@ import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeRequest;
 import com.foodhub.auth.dto.AuthDtos.VerifyResetCodeResponse;
 import com.foodhub.auth.entity.PasswordResetTokenEntity;
 import com.foodhub.auth.entity.RefreshTokenEntity;
+import com.foodhub.auth.github.GithubIdentity;
+import com.foodhub.auth.github.GithubLoginClient;
 import com.foodhub.auth.google.GoogleIdentity;
 import com.foodhub.auth.google.GoogleTokenVerifier;
 import com.foodhub.auth.repository.PasswordResetTokenRepository;
@@ -71,6 +74,7 @@ public class AuthService {
 	private final JwtProperties jwtProperties;
 	private final AuthProperties authProperties;
 	private final GoogleTokenVerifier googleTokenVerifier;
+	private final GithubLoginClient githubLoginClient;
 	private final AccountMailer accountMailer;
 
 	/** Compared against when the account does not exist, so that the answer takes as long either way. */
@@ -133,6 +137,22 @@ public class AuthService {
 		UserEntity user = userRepository.findWithRolesByGoogleId(google.subject())
 				.or(() -> userRepository.findWithRolesByEmailIgnoreCase(email).map(existing -> linkGoogle(existing, google)))
 				.orElseGet(() -> createGoogleUser(google, email));
+		requireActive(user);
+		return issueTokens(user);
+	}
+
+	/** Same rules as {@link #loginWithGoogle}, with the GitHub ID and GitHub's verified primary email. */
+	@Transactional
+	public AuthResponse loginWithGithub(GithubLoginRequest request) {
+		GithubIdentity github = githubLoginClient.exchange(request.code().trim(), request.codeVerifier());
+		if (github.id() == null || github.email() == null) {
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "GITHUB_EMAIL_UNVERIFIED",
+					"Email chính của tài khoản GitHub chưa được xác minh");
+		}
+		String email = github.email().trim().toLowerCase();
+		UserEntity user = userRepository.findWithRolesByGithubId(github.id())
+				.or(() -> userRepository.findWithRolesByEmailIgnoreCase(email).map(existing -> linkGithub(existing, github)))
+				.orElseGet(() -> createGithubUser(github, email));
 		requireActive(user);
 		return issueTokens(user);
 	}
@@ -281,17 +301,43 @@ public class AuthService {
 
 	private UserEntity createGoogleUser(GoogleIdentity google, String email) {
 		String name = google.name() == null || google.name().isBlank() ? email.substring(0, email.indexOf('@')) : google.name().trim();
+		UserEntity user = newSocialUser(email, name, google.pictureUrl());
+		user.setGoogleId(google.subject());
+		return userRepository.save(user);
+	}
+
+	private UserEntity linkGithub(UserEntity user, GithubIdentity github) {
+		if (user.getGithubId() != null && !user.getGithubId().equals(github.id())) {
+			throw ApiException.conflict("GITHUB_ACCOUNT_CONFLICT",
+					"Email này đã liên kết với một tài khoản GitHub khác");
+		}
+		user.setGithubId(github.id());
+		user.setEmailVerified(true);
+		if (user.getAvatarUrl() == null) {
+			user.setAvatarUrl(github.avatarUrl());
+		}
+		return userRepository.save(user);
+	}
+
+	private UserEntity createGithubUser(GithubIdentity github, String email) {
+		// The display name is optional on GitHub, the login name is not.
+		String name = github.name() == null || github.name().isBlank() ? github.login() : github.name().trim();
+		UserEntity user = newSocialUser(email, name, github.avatarUrl());
+		user.setGithubId(github.id());
+		return userRepository.save(user);
+	}
+
+	private UserEntity newSocialUser(String email, String name, String avatarUrl) {
 		UserEntity user = new UserEntity();
 		user.setEmail(email);
-		user.setGoogleId(google.subject());
 		user.setFullName(name.length() > 150 ? name.substring(0, 150) : name);
-		user.setAvatarUrl(google.pictureUrl());
+		user.setAvatarUrl(avatarUrl);
 		user.setEmailVerified(true);
 		user.setStatus(UserStatus.ACTIVE);
 		// No password yet: the account can set one with "forgot password".
 		user.setPasswordHash(passwordEncoder.encode(HashUtils.randomToken(32)));
 		addRole(user, RoleName.CUSTOMER);
-		return userRepository.save(user);
+		return user;
 	}
 
 	private void addRole(UserEntity user, RoleName roleName) {

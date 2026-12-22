@@ -13,7 +13,7 @@ import '../../data/models/register_request.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
-import '../widgets/google_login.dart';
+import '../widgets/social_login.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -22,7 +22,7 @@ class RegisterPage extends StatefulWidget {
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> with GoogleLogin {
+class _RegisterPageState extends State<RegisterPage> with SocialLogin {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
@@ -48,7 +48,7 @@ class _RegisterPageState extends State<RegisterPage> with GoogleLogin {
   }
 
   @override
-  void onGoogleStart() => setState(() => _error = null);
+  void onSocialStart() => setState(() => _error = null);
 
   @override
   void dispose() {
@@ -81,7 +81,7 @@ class _RegisterPageState extends State<RegisterPage> with GoogleLogin {
   }
 
   Future<void> _submit() async {
-    if (_loading || googleLoading) return;
+    if (_loading || socialBusy) return;
     // Lỗi cũ của máy chủ không được chặn lần gửi mới.
     if (_fieldErrors.isNotEmpty) {
       setState(() => _fieldErrors = const {});
@@ -262,19 +262,20 @@ class _RegisterPageState extends State<RegisterPage> with GoogleLogin {
               ],
             ),
             const SizedBox(height: 18),
-            if ((_error ?? googleError) != null)
-              ErrorMessage((_error ?? googleError)!),
+            if ((_error ?? socialError) != null)
+              ErrorMessage((_error ?? socialError)!),
             PrimaryButton(
               label: 'Đăng ký ngay',
               isLoading: _loading,
-              onPressed: googleLoading ? null : _submit,
+              onPressed: socialBusy ? null : _submit,
             ),
             const SizedBox(height: 18),
             const OrDivider(),
             const SizedBox(height: 18),
-            GoogleSignInButton(
-              isLoading: googleLoading,
-              onPressed: _loading ? null : signInWithGoogle,
+            SocialLoginButtons(
+              loading: socialLoading,
+              enabled: !_loading,
+              onSelected: signInWith,
             ),
             const SizedBox(height: 22),
             const InfoCard(

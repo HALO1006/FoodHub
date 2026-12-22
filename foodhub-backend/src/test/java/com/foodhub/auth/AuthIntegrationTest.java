@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import com.foodhub.TestcontainersConfig;
+import com.foodhub.auth.github.GithubIdentity;
+import com.foodhub.auth.github.GithubLoginClient;
 import com.foodhub.auth.google.GoogleIdentity;
 import com.foodhub.auth.google.GoogleTokenVerifier;
 import com.foodhub.auth.service.AccountMailer;
@@ -31,7 +33,7 @@ import com.foodhub.user.repository.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Login by email or phone, account status, Google login and password reset by code, over HTTP. */
+/** Login by email or phone, account status, Google and GitHub login and password reset by code, over HTTP. */
 @SpringBootTest(properties = { "spring.cache.type=simple", "app.auth.expose-reset-token=true" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
@@ -50,6 +52,9 @@ class AuthIntegrationTest {
 
 	@MockitoBean
 	private GoogleTokenVerifier googleTokenVerifier;
+
+	@MockitoBean
+	private GithubLoginClient githubLoginClient;
 
 	/** Never sends real email, even when a developer's .env configures SMTP. */
 	@MockitoBean
@@ -189,6 +194,56 @@ class AuthIntegrationTest {
 		google("other", new GoogleIdentity("sub-other", "o@gmail.com", true, "O", null));
 		assertThat(error(call("/auth/google", Map.of("idToken", "forged"), 401))).isEqualTo("GOOGLE_TOKEN_INVALID");
 		call("/auth/google", Map.of(), 400);
+	}
+
+	@Test
+	void githubCreatesACustomerThenFindsItAgain() throws Exception {
+		int n = ++counter;
+		github("code-a", new GithubIdentity("gh-" + n, "octo" + n, "GH" + n + "@Test.vn", null, "https://pic/" + n));
+
+		JsonNode first = call("/auth/github", githubBody("code-a"), 200);
+		assertThat(first.at("/data/user/email").asString()).isEqualTo("gh" + n + "@test.vn");
+		// No display name on GitHub: the login name is used.
+		assertThat(first.at("/data/user/fullName").asString()).isEqualTo("octo" + n);
+		assertThat(first.at("/data/user/roles/0").asString()).isEqualTo("CUSTOMER");
+
+		// Still the same account after the email changed on GitHub.
+		github("code-b", new GithubIdentity("gh-" + n, "octo" + n, "new" + n + "@test.vn", null, null));
+		JsonNode again = call("/auth/github", githubBody("code-b"), 200);
+		assertThat(again.at("/data/user/id").asString()).isEqualTo(first.at("/data/user/id").asString());
+	}
+
+	@Test
+	void githubLinksAnExistingAccountOnceAndRefusesTheRest() throws Exception {
+		Account account = register();
+		github("link", new GithubIdentity("gh-link-" + counter, "octo", account.email, "Other name", null));
+		JsonNode linked = call("/auth/github", githubBody("link"), 200);
+		assertThat(linked.at("/data/user/phone").asString()).isEqualTo(account.phone);
+
+		github("second", new GithubIdentity("gh-second-" + counter, "octo2", account.email, "X", null));
+		assertThat(error(call("/auth/github", githubBody("second"), 409))).isEqualTo("GITHUB_ACCOUNT_CONFLICT");
+
+		setStatus(account.email, UserStatus.BANNED);
+		github("link", new GithubIdentity("gh-link-" + counter, "octo", account.email, "Other name", null));
+		assertThat(error(call("/auth/github", githubBody("link"), 403))).isEqualTo("ACCOUNT_LOCKED");
+
+		github("unverified", new GithubIdentity("gh-u", "u", null, "U", null));
+		assertThat(error(call("/auth/github", githubBody("unverified"), 401))).isEqualTo("GITHUB_EMAIL_UNVERIFIED");
+		assertThat(error(call("/auth/github", githubBody("forged"), 401))).isEqualTo("GITHUB_CODE_INVALID");
+		call("/auth/github", Map.of("code", "link"), 400);
+	}
+
+	private static Map<String, String> githubBody(String code) {
+		return Map.of("code", code, "codeVerifier", "v".repeat(43));
+	}
+
+	private void github(String code, GithubIdentity identity) {
+		doAnswer(invocation -> {
+			if (invocation.getArgument(0).equals(code)) {
+				return identity;
+			}
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "GITHUB_CODE_INVALID", "x");
+		}).when(githubLoginClient).exchange(anyString(), anyString());
 	}
 
 	private void google(String token, GoogleIdentity identity) {

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/exceptions/api_exception.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../../core/utils/validators.dart';
+import '../../data/github_auth.dart';
 import '../../data/google_auth.dart';
 import '../../data/models/password_reset.dart';
 import '../../data/models/register_request.dart';
@@ -14,7 +15,9 @@ class AuthController extends ChangeNotifier {
     required this._store,
     required this._repository,
     GoogleAuth? googleAuth,
-  }) : _google = googleAuth ?? GoogleSignInAuth() {
+    GithubAuth? githubAuth,
+  }) : _google = googleAuth ?? GoogleSignInAuth(),
+       _github = githubAuth ?? GithubOAuth() {
     _store.addListener(_onSessionChanged);
     _hadSession = _store.current != null;
   }
@@ -22,6 +25,7 @@ class AuthController extends ChangeNotifier {
   final SessionStore _store;
   final AuthRepository _repository;
   final GoogleAuth _google;
+  final GithubAuth _github;
 
   bool _hadSession = false;
   bool _endingOnPurpose = false;
@@ -88,6 +92,15 @@ class AuthController extends ChangeNotifier {
       await _google.signOut();
       rethrow;
     }
+  }
+
+  /// Trả về false khi người dùng đóng trang GitHub hoặc không cho phép.
+  /// Ném [GithubAuthException] hoặc [ApiException] khi thất bại.
+  Future<bool> loginWithGithub() async {
+    final authorization = await _github.requestCode();
+    if (authorization == null) return false;
+    await _store.save(await _repository.loginWithGithub(authorization));
+    return true;
   }
 
   /// Tạo tài khoản. Không tự đăng nhập: người dùng đăng nhập lại ở bước sau.

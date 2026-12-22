@@ -1,3 +1,4 @@
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
@@ -271,6 +272,51 @@ class GoogleSignInButton extends StatelessWidget {
   final bool isLoading;
 
   @override
+  Widget build(BuildContext context) => _SocialButton(
+    mark: const _GoogleMark(),
+    label: 'Tiếp tục với Google',
+    isLoading: isLoading,
+    onPressed: onPressed,
+  );
+}
+
+class GithubSignInButton extends StatelessWidget {
+  const GithubSignInButton({
+    super.key,
+    required this.onPressed,
+    this.isLoading = false,
+  });
+
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) => _SocialButton(
+    mark: const FaIcon(
+      FontAwesomeIcons.github,
+      size: 22,
+      color: Color(0xFF181717),
+    ),
+    label: 'Tiếp tục với GitHub',
+    isLoading: isLoading,
+    onPressed: onPressed,
+  );
+}
+
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({
+    required this.mark,
+    required this.label,
+    required this.isLoading,
+    required this.onPressed,
+  });
+
+  final Widget mark;
+  final String label;
+  final bool isLoading;
+  final VoidCallback? onPressed;
+
+  @override
   Widget build(BuildContext context) {
     return OutlinedButton(
       onPressed: isLoading ? null : onPressed,
@@ -293,17 +339,12 @@ class GoogleSignInButton extends StatelessWidget {
               dimension: 22,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             )
-          : const Row(
+          : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _GoogleMark(),
-                SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    'Tiếp tục với Google',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                mark,
+                const SizedBox(width: 10),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
               ],
             ),
     );

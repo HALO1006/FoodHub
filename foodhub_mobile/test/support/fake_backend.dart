@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:foodhub_mobile/core/network/api_client.dart';
 import 'package:foodhub_mobile/core/network/interceptors/auth_interceptor.dart';
 import 'package:foodhub_mobile/core/storage/session_store.dart';
+import 'package:foodhub_mobile/features/auth/data/github_auth.dart';
 import 'package:foodhub_mobile/features/auth/data/google_auth.dart';
 import 'package:foodhub_mobile/features/auth/data/repositories/auth_repository.dart';
 import 'package:foodhub_mobile/features/auth/presentation/state/auth_controller.dart';
@@ -40,6 +41,21 @@ class FakeGoogleAuth implements GoogleAuth {
   Future<void> signOut() async => signOuts++;
 }
 
+/// GitHub giả: [authorization] null nghĩa là người dùng hủy.
+class FakeGithubAuth implements GithubAuth {
+  GithubAuthorization? authorization = (
+    code: 'github-code',
+    codeVerifier: 'verifier',
+  );
+  GithubAuthException? error;
+
+  @override
+  Future<GithubAuthorization?> requestCode() async {
+    if (error != null) throw error!;
+    return authorization;
+  }
+}
+
 typedef Reply = (int status, Object? body);
 
 /// Máy chủ giả: [handler] trả lời từng request, [offline] mô phỏng mất mạng.
@@ -59,10 +75,12 @@ class FakeBackend implements HttpClientAdapter {
     return ApiClient(dio);
   }();
   final FakeGoogleAuth google = FakeGoogleAuth();
+  final FakeGithubAuth github = FakeGithubAuth();
   late final AuthController auth = AuthController(
     store: store,
     repository: AuthRepository(api),
     googleAuth: google,
+    githubAuth: github,
   );
 
   int count(String path) => requests.where((r) => r.path == path).length;

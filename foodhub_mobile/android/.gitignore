@@ -12,3 +12,5 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# Shared debug key (not a secret): keeps the Google Sign-In SHA-1 the same on every machine.
+!app/debug.keystore

@@ -59,6 +59,9 @@ app:
     # Sign in with Google: OAuth client IDs (comma separated) whose ID tokens are accepted.
     # Put the "Web application" client ID used as serverClientId in the app. Empty = Google login off.
     google-client-ids: ${GOOGLE_CLIENT_IDS:}
+    # Sign in with GitHub: the OAuth App whose callback URL is foodhub://oauth/github. Empty = GitHub login off.
+    github-client-id: ${GITHUB_CLIENT_ID:}
+    github-client-secret: ${GITHUB_CLIENT_SECRET:}
     mail-from: ${MAIL_FROM:FoodHub <no-reply@foodhub.local>}
   admin:
     # First admin account, created at startup when both values are set

@@ -12,7 +12,7 @@ import '../../data/models/password_reset.dart';
 import '../state/auth_scope.dart';
 import '../widgets/auth_parts.dart';
 import '../widgets/auth_scaffold.dart';
-import '../widgets/google_login.dart';
+import '../widgets/social_login.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.args});
@@ -24,7 +24,7 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> with GoogleLogin {
+class _LoginPageState extends State<LoginPage> with SocialLogin {
   final _formKey = GlobalKey<FormState>();
   late final _identifier = TextEditingController(text: widget.args?.identifier);
   final _password = TextEditingController();
@@ -32,7 +32,7 @@ class _LoginPageState extends State<LoginPage> with GoogleLogin {
   String? _error;
   late String? _notice = widget.args?.message;
 
-  bool get _busy => _loading || googleLoading;
+  bool get _busy => _loading || socialBusy;
 
   @override
   void dispose() {
@@ -42,7 +42,7 @@ class _LoginPageState extends State<LoginPage> with GoogleLogin {
   }
 
   @override
-  void onGoogleStart() => setState(() {
+  void onSocialStart() => setState(() {
     _error = null;
     _notice = null;
   });
@@ -77,7 +77,7 @@ class _LoginPageState extends State<LoginPage> with GoogleLogin {
 
   @override
   Widget build(BuildContext context) {
-    final error = _error ?? googleError;
+    final error = _error ?? socialError;
     return AuthScaffold(
       title: 'Đăng nhập',
       child: AutofillGroup(
@@ -165,14 +165,15 @@ class _LoginPageState extends State<LoginPage> with GoogleLogin {
               PrimaryButton(
                 label: 'Đăng nhập',
                 isLoading: _loading,
-                onPressed: googleLoading ? null : _submit,
+                onPressed: socialBusy ? null : _submit,
               ),
               const SizedBox(height: 18),
               const OrDivider(),
               const SizedBox(height: 18),
-              GoogleSignInButton(
-                isLoading: googleLoading,
-                onPressed: _loading ? null : signInWithGoogle,
+              SocialLoginButtons(
+                loading: socialLoading,
+                enabled: !_loading,
+                onSelected: signInWith,
               ),
               const SizedBox(height: 24),
               const InfoCard(
