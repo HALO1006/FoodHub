@@ -92,6 +92,7 @@ public final class AuthDtos {
 	) {
 	}
 
+	/** The tokens are null right after registering an account that an admin must approve first. */
 	public record AuthResponse(
 			String tokenType,
 			String accessToken,

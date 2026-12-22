@@ -46,9 +46,9 @@ class MvpFlowIntegrationTest {
 	void openRestaurantWithOneProduct() throws Exception {
 		customer = register("CUSTOMER");
 		restaurant = register("RESTAURANT");
-		shipper = register("SHIPPER");
 		String admin = call("POST", "/auth/login", null, Map.of("email", "admin@test.vn", "password", "admin-secret"), 200)
 				.at("/data/accessToken").asString();
+		shipper = approvedShipper(admin);
 		String restaurantId = call("POST", "/restaurants", restaurant,
 				Map.of("name", "Phở", "addressLine", "1 Pasteur", "city", "HCM"), 201).at("/data/id").asString();
 		call("POST", "/admin/restaurants/" + restaurantId + "/approve", admin, null, 200);
@@ -132,6 +132,21 @@ class MvpFlowIntegrationTest {
 	private String register(String role) throws Exception {
 		return call("POST", "/auth/register", null, Map.of("email", "u" + counter++ + "@test.vn",
 				"password", "secret123", "fullName", role, "role", role), 201).at("/data/accessToken").asString();
+	}
+
+	/** A shipper gets no token and cannot log in until an admin activates the account. */
+	private String approvedShipper(String admin) throws Exception {
+		String email = "u" + counter++ + "@test.vn";
+		JsonNode registered = call("POST", "/auth/register", null, Map.of("email", email, "password", "secret123",
+				"fullName", "SHIPPER", "role", "SHIPPER"), 201);
+		assertThat(registered.at("/data/accessToken").isNull()).isTrue();
+		assertThat(registered.at("/data/refreshToken").isNull()).isTrue();
+		Map<String, String> login = Map.of("identifier", email, "password", "secret123");
+		assertThat(call("POST", "/auth/login", null, login, 403).get("errorCode").asString()).isEqualTo("ACCOUNT_INACTIVE");
+
+		String id = registered.at("/data/user/id").asString();
+		call("PATCH", "/admin/users/" + id + "/status", admin, Map.of("status", "ACTIVE"), 200);
+		return call("POST", "/auth/login", null, login, 200).at("/data/accessToken").asString();
 	}
 
 	private JsonNode call(String method, String path, String token, Object body, int expectedStatus) throws Exception {
