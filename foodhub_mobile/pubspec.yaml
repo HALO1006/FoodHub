@@ -45,6 +45,8 @@ dependencies:
   google_maps_flutter: ^2.20.1
   url_launcher: ^6.3.3
   image_picker: ^1.2.4
+  geolocator: ^14.0.2
+  web_socket_channel: ^3.0.1
 
 dev_dependencies:
   flutter_test:

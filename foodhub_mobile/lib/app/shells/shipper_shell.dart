@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/auth/presentation/state/auth_scope.dart';
+import '../../features/shipper/data/api/api_shipper_repository.dart';
+import '../../features/shipper/data/models/shipper_event.dart';
 import '../../features/shipper/data/models/shipper_profile.dart';
 import '../../features/shipper/data/repositories/shipper_repository.dart';
-import '../../features/shipper/data/sample/sample_shipper_repository.dart';
 import '../../features/shipper/presentation/pages/available_tasks_page.dart';
 import '../../features/shipper/presentation/pages/earnings_page.dart';
 import '../../features/shipper/presentation/pages/shipper_dashboard_page.dart';
@@ -56,7 +60,8 @@ class ShipperShell extends StatefulWidget {
 class _ShipperShellState extends State<ShipperShell> {
   // Nơi chọn nguồn dữ liệu của khung Shipper.
   late final ShipperRepository _repository =
-      widget.repository ?? SampleShipperRepository();
+      widget.repository ?? ApiShipperRepository.of(AuthScope.read(context));
+  late final StreamSubscription<ShipperEvent> _events;
   late final _profile = DataLoader<ShipperProfile>(_repository.profile);
   _Section _section = _Section.dashboard;
 
@@ -67,6 +72,7 @@ class _ShipperShellState extends State<ShipperShell> {
   @override
   void initState() {
     super.initState();
+    _events = _repository.events.listen(_onEvent);
     _profile
       ..addListener(_onProfileChanged)
       ..load();
@@ -84,8 +90,39 @@ class _ShipperShellState extends State<ShipperShell> {
 
   @override
   void dispose() {
+    _events.cancel();
     _profile.dispose();
+    if (widget.repository == null) _repository.dispose();
     super.dispose();
+  }
+
+  void _onEvent(ShipperEvent event) {
+    switch (event) {
+      // Tab "Đơn mới" tự tải lại nên không cần nhắc.
+      case TaskAdded() when _section != _Section.tasks:
+        _notify(
+          'Đơn mới từ ${event.restaurantName}',
+          SnackBarAction(label: 'Xem', onPressed: _showTasks),
+        );
+      case DeliveryChanged(isReady: true):
+        _notify('Đơn ${event.orderCode}: món đã sẵn sàng để lấy');
+      case DeliveryChanged(isCancelled: true):
+        _notify('Đơn ${event.orderCode} đã bị hủy');
+      case _:
+    }
+  }
+
+  void _notify(String message, [SnackBarAction? action]) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
+  /// Thông báo có thể hiện khi đang mở chi tiết đơn, nên đóng các trang phía trên trước.
+  void _showTasks() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _open(_Section.tasks);
   }
 
   void _open(_Section section) => setState(() => _section = section);

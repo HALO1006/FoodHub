@@ -38,6 +38,8 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID>, JpaSp
 
 	Optional<OrderEntity> findByCustomerIdAndIdempotencyKey(UUID customerId, String idempotencyKey);
 
+	long countByOrderCodeStartingWith(String prefix);
+
 	/** Held until the transaction ends, so order codes are numbered one checkout at a time. */
 	@Query(value = "SELECT CAST(pg_advisory_xact_lock(:key) AS text)", nativeQuery = true)
 	String lockOrderCodes(@Param("key") long key);

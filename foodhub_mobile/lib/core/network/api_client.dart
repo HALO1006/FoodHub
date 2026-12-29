@@ -18,7 +18,19 @@ class ApiClient {
     ),
   );
 
-  Future<dynamic> get(String path) => _send(() => _dio.get<dynamic>(path));
+  /// Tham số null trong [query] được bỏ qua.
+  Future<dynamic> get(String path, {Map<String, Object?> query = const {}}) =>
+      _send(
+        () => _dio.get<dynamic>(
+          path,
+          queryParameters: {
+            for (final MapEntry(:key, :value) in query.entries) key: ?value,
+          },
+        ),
+      );
+
+  Future<dynamic> put(String path, {Object? body}) =>
+      _send(() => _dio.put<dynamic>(path, data: body));
 
   Future<dynamic> post(String path, {Object? body}) =>
       _send(() => _dio.post<dynamic>(path, data: body));

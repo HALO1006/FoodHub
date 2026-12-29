@@ -17,7 +17,16 @@ public final class DeliveryDtos {
 	private DeliveryDtos() {
 	}
 
-	/** Recipient contact details are only filled in for the shipper who accepted the delivery. */
+	public record DeliveryItemResponse(String name, int quantity) {
+	}
+
+	public record PointResponse(BigDecimal latitude, BigDecimal longitude) {
+	}
+
+	/**
+	 * The recipient's contact details, note and exact position are only filled in for the shipper who accepted
+	 * the delivery. The distance is a straight line, null when a position is unknown.
+	 */
 	public record DeliveryResponse(
 			UUID id,
 			UUID orderId,
@@ -34,7 +43,15 @@ public final class DeliveryDtos {
 			BigDecimal cashToCollect,
 			Instant assignedAt,
 			Instant pickedUpAt,
-			Instant deliveredAt
+			Instant deliveredAt,
+			Double distanceKm,
+			PointResponse pickupLocation,
+			PointResponse dropoffLocation,
+			List<DeliveryItemResponse> items,
+			String customerNote,
+			Instant createdAt,
+			Instant finishedAt,
+			String failReason
 	) {
 	}
 
@@ -53,6 +70,9 @@ public final class DeliveryDtos {
 			DeliveryStatus deliveryStatus,
 			String shipperName,
 			String shipperPhone,
+			String shipperLicensePlate,
+			PointResponse pickupLocation,
+			PointResponse dropoffLocation,
 			LocationResponse currentLocation,
 			List<LocationResponse> recentLocations
 	) {

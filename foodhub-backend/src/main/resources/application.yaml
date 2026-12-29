@@ -68,6 +68,9 @@ app:
     # First admin account, created at startup when both values are set
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  seed:
+    # Shared by the sample accounts that the seed command creates (seed.cmd); unused by a normal start
+    password: ${SEED_PASSWORD:}
   delivery:
     base-fee: 15000
     base-km: 3

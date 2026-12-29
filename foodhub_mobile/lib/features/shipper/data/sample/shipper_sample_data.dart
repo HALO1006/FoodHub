@@ -114,7 +114,7 @@ class ShipperSampleData {
   }) {
     final restaurant = _restaurantOf(seed);
     final customer = _customerOf(seed);
-    final distance = distanceBetween(restaurant.$3, customer.$3);
+    final distance = restaurant.$3.distanceTo(customer.$3);
     return Delivery(
       id: id,
       orderCode: orderCode,
@@ -203,7 +203,7 @@ class ShipperSampleData {
     }
     var distance = 0.0;
     for (var i = 1; i < points.length; i++) {
-      distance += distanceBetween(points[i - 1], points[i]);
+      distance += points[i - 1].distanceTo(points[i]);
     }
     return DeliveryRoute(
       shipper: stops.first,
@@ -220,18 +220,5 @@ class ShipperSampleData {
   static List<GeoPoint> _streets(GeoPoint from, GeoPoint to) {
     final middle = (from.longitude + to.longitude) / 2;
     return [GeoPoint(from.latitude, middle), GeoPoint(to.latitude, middle), to];
-  }
-
-  /// Khoảng cách đường thẳng theo km (công thức haversine).
-  static double distanceBetween(GeoPoint a, GeoPoint b) {
-    double radians(double degrees) => degrees * pi / 180;
-    final dLat = radians(b.latitude - a.latitude);
-    final dLng = radians(b.longitude - a.longitude);
-    final h =
-        pow(sin(dLat / 2), 2) +
-        cos(radians(a.latitude)) *
-            cos(radians(b.latitude)) *
-            pow(sin(dLng / 2), 2);
-    return 2 * 6371 * asin(sqrt(h));
   }
 }

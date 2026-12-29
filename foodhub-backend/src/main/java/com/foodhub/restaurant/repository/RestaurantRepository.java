@@ -19,6 +19,8 @@ public interface RestaurantRepository
 
 	Optional<RestaurantEntity> findByIdAndStatus(UUID id, RestaurantStatus status);
 
+	Optional<RestaurantEntity> findBySlug(String slug);
+
 	long countByStatus(RestaurantStatus status);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

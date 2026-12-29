@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
@@ -8,6 +10,7 @@ import '../../../../shared/widgets/app_badge.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
 import '../../../../shared/widgets/stat_tile.dart';
+import '../../data/models/shipper_event.dart';
 import '../../data/models/shipper_stats.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
@@ -33,9 +36,19 @@ class _ShipperDashboardPageState extends State<ShipperDashboardPage>
   late final _dashboard = DataLoader<ShipperDashboard>(
     widget.repository.dashboard,
   )..load();
+  late final StreamSubscription<ShipperEvent> _events;
+
+  @override
+  void initState() {
+    super.initState();
+    _events = widget.repository.events.listen((event) {
+      if (event is DeliveryChanged || event is Reconnected) _dashboard.load();
+    });
+  }
 
   @override
   void dispose() {
+    _events.cancel();
     _dashboard.dispose();
     super.dispose();
   }

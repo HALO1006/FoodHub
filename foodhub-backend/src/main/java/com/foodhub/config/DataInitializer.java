@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +21,13 @@ import lombok.extern.slf4j.Slf4j;
 
 /** Ensures the core roles exist and, when app.admin.* is configured, that a first admin account exists. */
 @Component
+@Order(DataInitializer.ORDER)
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitializer implements ApplicationRunner {
+
+	/** Anything else run at startup may rely on the roles, so it comes later. */
+	public static final int ORDER = 0;
 
 	private final RoleRepository roleRepository;
 	private final UserRepository userRepository;

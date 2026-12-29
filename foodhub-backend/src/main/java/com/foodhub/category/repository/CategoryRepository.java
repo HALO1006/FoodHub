@@ -14,6 +14,8 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, UUID> 
 
 	Optional<CategoryEntity> findByIdAndRestaurantIdIsNull(UUID id);
 
+	Optional<CategoryEntity> findFirstBySlugAndRestaurantIdIsNull(String slug);
+
 	boolean existsBySlugAndRestaurantIdIsNull(String slug);
 
 	boolean existsBySlugAndRestaurantIdIsNullAndIdNot(String slug, UUID id);

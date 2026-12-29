@@ -6,6 +6,7 @@ import '../../../../core/exceptions/api_exception.dart';
 import '../../../../shared/models/page_result.dart';
 import '../models/delivery.dart';
 import '../models/delivery_route.dart';
+import '../models/shipper_event.dart';
 import '../models/shipper_profile.dart';
 import '../models/shipper_stats.dart';
 import '../repositories/shipper_repository.dart';
@@ -38,6 +39,9 @@ class SampleShipperRepository implements ShipperRepository {
   /// Gán false để xem giao diện khi mất mạng.
   @override
   final ValueNotifier<bool> isOnline = ValueNotifier(true);
+
+  @override
+  Stream<ShipperEvent> get events => const Stream.empty();
 
   ShipperProfile _profile;
   int _submissions = 0;
@@ -274,4 +278,7 @@ class SampleShipperRepository implements ShipperRepository {
   @override
   Future<DeliveryRoute> route(String deliveryId) =>
       _reply(() => ShipperSampleData.routeOf(_find(deliveryId)));
+
+  @override
+  void dispose() {}
 }

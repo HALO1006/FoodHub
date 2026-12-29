@@ -57,4 +57,11 @@ public class DeliveryEntity extends AuditedEntity {
 	@Column(name = "delivered_at")
 	private Instant deliveredAt;
 
+	/** When it was delivered or cancelled. */
+	@Column(name = "finished_at")
+	private Instant finishedAt;
+
+	@Column(name = "fail_reason", columnDefinition = "TEXT")
+	private String failReason;
+
 }

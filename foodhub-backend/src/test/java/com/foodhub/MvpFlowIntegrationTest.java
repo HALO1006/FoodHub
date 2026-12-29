@@ -134,7 +134,7 @@ class MvpFlowIntegrationTest {
 				"password", "secret123", "fullName", role, "role", role), 201).at("/data/accessToken").asString();
 	}
 
-	/** A shipper gets no token and cannot log in until an admin activates the account. */
+	/** A shipper cannot log in until an admin activates the account, nor work until the profile is approved. */
 	private String approvedShipper(String admin) throws Exception {
 		String email = "u" + counter++ + "@test.vn";
 		JsonNode registered = call("POST", "/auth/register", null, Map.of("email", email, "password", "secret123",
@@ -146,7 +146,13 @@ class MvpFlowIntegrationTest {
 
 		String id = registered.at("/data/user/id").asString();
 		call("PATCH", "/admin/users/" + id + "/status", admin, Map.of("status", "ACTIVE"), 200);
-		return call("POST", "/auth/login", null, login, 200).at("/data/accessToken").asString();
+		String token = call("POST", "/auth/login", null, login, 200).at("/data/accessToken").asString();
+		assertThat(call("GET", "/shipper/me/tasks", token, null, 403).get("errorCode").asString())
+				.isEqualTo("SHIPPER_NOT_APPROVED");
+		call("POST", "/shipper-profile", token, ApiTest.shipperInfo(), 201);
+		call("POST", "/admin/shippers/" + id + "/approve", admin, null, 200);
+		call("PUT", "/shipper/me/availability", token, Map.of("accepting", true), 200);
+		return token;
 	}
 
 	private JsonNode call(String method, String path, String token, Object body, int expectedStatus) throws Exception {

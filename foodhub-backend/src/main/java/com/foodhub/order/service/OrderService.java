@@ -29,6 +29,7 @@ import com.foodhub.common.response.PageResponse;
 import com.foodhub.common.util.Pages;
 import com.foodhub.delivery.entity.DeliveryEntity;
 import com.foodhub.delivery.repository.DeliveryRepository;
+import com.foodhub.delivery.service.DeliveryEvents;
 import com.foodhub.order.dto.OrderDtos.CreateOrderRequest;
 import com.foodhub.order.dto.OrderDtos.CreateOrderResponse;
 import com.foodhub.order.dto.OrderDtos.OptionSnapshot;
@@ -78,6 +79,7 @@ public class OrderService {
 	private final PaymentService paymentService;
 	private final DeliveryFeeCalculator deliveryFeeCalculator;
 	private final OrderWorkflow workflow;
+	private final DeliveryEvents deliveryEvents;
 	private final OrderAccess orderAccess;
 	private final RestaurantAccess restaurantAccess;
 	private final ObjectMapper objectMapper;
@@ -205,6 +207,7 @@ public class OrderService {
 		delivery.setDropoffAddress(order.getDeliveryAddressLine());
 		delivery.setDeliveryFee(order.getDeliveryFee());
 		deliveryRepository.save(delivery);
+		deliveryEvents.available(delivery);
 		return toResponse(order);
 	}
 

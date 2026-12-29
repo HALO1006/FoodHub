@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/exceptions/api_exception.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../../core/utils/validators.dart';
 import '../../data/github_auth.dart';
@@ -33,6 +34,12 @@ class AuthController extends ChangeNotifier {
   bool _restored = false;
 
   AuthUser? get user => _store.current?.user;
+
+  /// Gọi máy chủ dưới danh nghĩa người đang đăng nhập.
+  ApiClient get api => _repository.api;
+
+  /// Chỉ dành cho kết nối không đi qua [api], như WebSocket.
+  String? get accessToken => _store.current?.accessToken;
 
   /// Đã đọc xong phiên lưu trên máy (màn hình mở app đã chạy xong [restore]).
   bool get isRestored => _restored;

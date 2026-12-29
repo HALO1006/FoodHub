@@ -13,6 +13,15 @@ class AppConfig {
     return 'http://${androidEmulator ? '10.0.2.2' : 'localhost'}:8080/api/v1';
   }
 
+  /// Kênh nhận thông báo tức thời, cùng máy chủ với API.
+  static Uri get realtimeUrl {
+    final api = Uri.parse(apiBaseUrl);
+    return api.replace(
+      scheme: api.scheme == 'https' ? 'wss' : 'ws',
+      path: '${api.path}/ws',
+    );
+  }
+
   /// OAuth client ID loại "Web application" trên Google Cloud; máy chủ chấp nhận token cấp cho ID này.
   /// Mặc định dùng ID của nhóm nên `flutter run` là đủ; đổi bằng `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
   static const String googleServerClientId = _googleServerOverride == ''

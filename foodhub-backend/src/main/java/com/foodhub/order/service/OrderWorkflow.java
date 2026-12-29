@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.foodhub.common.exception.ApiException;
 import com.foodhub.delivery.entity.DeliveryStatus;
 import com.foodhub.delivery.repository.DeliveryRepository;
+import com.foodhub.delivery.service.DeliveryEvents;
 import com.foodhub.notification.service.NotificationService;
 import com.foodhub.order.entity.OrderEntity;
 import com.foodhub.order.entity.OrderStatus;
@@ -36,6 +37,7 @@ public class OrderWorkflow {
 	private final DeliveryRepository deliveryRepository;
 	private final VoucherService voucherService;
 	private final NotificationService notificationService;
+	private final DeliveryEvents deliveryEvents;
 
 	public OrderEntity lock(UUID orderId) {
 		return orderRepository.findByIdForUpdate(orderId)
@@ -56,6 +58,7 @@ public class OrderWorkflow {
 		}
 		order.setStatus(target);
 		record(order, from, target, actorId, note, at);
+		deliveryEvents.orderChanged(order);
 		String title = titleOf(target);
 		if (title != null) {
 			notificationService.notifyUser(order.getCustomer().getId(), "ORDER_" + target, title,
@@ -87,10 +90,16 @@ public class OrderWorkflow {
 				.filter(PaymentEntity::isOpen)
 				.forEach(p -> p.setStatus(PaymentState.CANCELLED));
 		deliveryRepository.findByOrderId(order.getId()).ifPresent(delivery -> {
+			if (delivery.getStatus() == DeliveryStatus.WAITING_SHIPPER) {
+				deliveryEvents.gone(delivery);
+			}
 			delivery.setStatus(DeliveryStatus.CANCELLED);
+			delivery.setFinishedAt(now);
+			delivery.setFailReason(reason);
 			if (delivery.getShipper() != null && !delivery.getShipper().getId().equals(actorId)) {
 				notificationService.notifyUser(delivery.getShipper().getId(), "DELIVERY_CANCELLED", "Đơn giao đã bị hủy",
 						"Đơn hàng " + order.getOrderCode() + " đã bị hủy", "ORDER", order.getId());
+				deliveryEvents.changedForShipper(delivery.getShipper().getId(), order);
 			}
 		});
 		voucherService.release(order.getId());
@@ -113,6 +122,7 @@ public class OrderWorkflow {
 	public void notifyReady(OrderEntity order, UUID shipperId) {
 		notificationService.notifyUser(shipperId, "ORDER_READY", "Món ăn đã sẵn sàng",
 				"Đơn hàng " + order.getOrderCode() + " đã sẵn sàng để lấy", "ORDER", order.getId());
+		deliveryEvents.changedForShipper(shipperId, order);
 	}
 
 	private void record(OrderEntity order, OrderStatus from, OrderStatus to, UUID actorId, String note, Instant at) {
