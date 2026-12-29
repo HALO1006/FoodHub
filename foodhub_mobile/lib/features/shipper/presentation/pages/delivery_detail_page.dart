@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +11,7 @@ import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
 import '../../data/models/delivery.dart';
+import '../../data/models/shipper_event.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
 import '../widgets/delivery_steps.dart';
@@ -45,11 +48,32 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
   late final _delivery = DataLoader<Delivery>(
     () => widget.repository.delivery(widget.id),
   )..load();
+  late final StreamSubscription<ShipperEvent> _events;
+  late final AppLifecycleListener _lifecycle;
+  bool _hasLocation = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _events = widget.repository.events.listen((event) {
+      if (event is DeliveryChanged || event is Reconnected) _delivery.load();
+    });
+    // Hộp thoại xin quyền vừa đóng, hoặc vừa quay lại từ Cài đặt.
+    _lifecycle = AppLifecycleListener(onResume: _checkLocation);
+    _checkLocation();
+  }
 
   @override
   void dispose() {
+    _events.cancel();
+    _lifecycle.dispose();
     _delivery.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkLocation() async {
+    final hasLocation = await widget.repository.hasLocationPermission();
+    if (mounted) setState(() => _hasLocation = hasLocation);
   }
 
   Future<void> _pickUp(Delivery delivery) async {
@@ -122,12 +146,41 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
     );
   }
 
-  void _openMap() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) =>
-          DeliveryMapPage(repository: widget.repository, deliveryId: widget.id),
-    ),
-  );
+  Future<void> _openMap() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DeliveryMapPage(
+          repository: widget.repository,
+          deliveryId: widget.id,
+        ),
+      ),
+    );
+    await _checkLocation();
+  }
+
+  /// Mở Google Maps chỉ đường đến điểm dừng tiếp theo.
+  Future<void> _navigate(Delivery delivery) async {
+    final (point, address) = delivery.status == DeliveryStatus.inTransit
+        ? (delivery.dropoff, delivery.dropoffAddress)
+        : (delivery.pickup, delivery.pickupAddress);
+    final url = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': point == null
+          ? address
+          : '${point.latitude},${point.longitude}',
+      'travelmode': 'two-wheeler',
+    });
+    var opened = false;
+    try {
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      // Máy không có trình duyệt hay ứng dụng bản đồ.
+    }
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Không mở được ứng dụng bản đồ.')),
+    );
+  }
 
   Widget _callButton(String who, String phone) => IconButton.filledTonal(
     tooltip: 'Gọi $who',
@@ -199,6 +252,16 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
               )
             else
               AppCard(child: DeliverySteps(status: delivery.status)),
+            if (isActive && !_hasLocation) ...[
+              const _Notice(
+                icon: Icons.location_off_outlined,
+                title: 'Khách chưa thấy vị trí của bạn',
+                text: 'Bật vị trí để khách theo dõi được đơn đang giao.',
+                background: AppColors.amberSoft,
+                foreground: AppColors.onAmber,
+              ),
+              AppButton(label: 'Bật vị trí', isLarge: true, onPressed: _openMap),
+            ],
             _Notice(
               icon: Icons.payments_outlined,
               title: cash == 0
@@ -220,7 +283,7 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
                     icon: Icons.storefront,
                     title: delivery.restaurantName,
                     address: delivery.pickupAddress,
-                    trailing: isActive
+                    trailing: isActive && delivery.restaurantPhone.isNotEmpty
                         ? _callButton('nhà hàng', delivery.restaurantPhone)
                         : null,
                   ),
@@ -232,12 +295,18 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
                         ? _callButton('khách hàng', recipientPhone)
                         : null,
                   ),
-                  if (isActive)
+                  if (isActive) ...[
                     AppButton(
                       label: 'Xem bản đồ',
                       isLarge: true,
                       onPressed: _openMap,
                     ),
+                    AppButton(
+                      label: 'Chỉ đường',
+                      isLarge: true,
+                      onPressed: () => _navigate(delivery),
+                    ),
+                  ],
                 ],
               ),
             ),

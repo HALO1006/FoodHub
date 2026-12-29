@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/exceptions/api_exception.dart';
@@ -7,6 +9,7 @@ import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
 import '../../data/models/delivery.dart';
+import '../../data/models/shipper_event.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
 import 'delivery_detail_page.dart';
@@ -24,10 +27,22 @@ class AvailableTasksPage extends StatefulWidget {
 class _AvailableTasksPageState extends State<AvailableTasksPage>
     with ActionRunner {
   late final _tasks = PageLoader<Delivery>(_fetch)..load();
+  late final StreamSubscription<ShipperEvent> _events;
   bool _isAccepting = true;
 
   @override
+  void initState() {
+    super.initState();
+    _events = widget.repository.events.listen((event) {
+      if (event is TaskAdded || event is TaskRemoved || event is Reconnected) {
+        _tasks.load();
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _events.cancel();
     _tasks.dispose();
     super.dispose();
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
@@ -6,6 +8,7 @@ import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
 import '../../data/models/delivery.dart';
 import '../../data/models/delivery_route.dart';
+import '../../data/models/shipper_event.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
 import '../widgets/offline_banner.dart';
@@ -31,15 +34,40 @@ class DeliveryMapPage extends StatefulWidget {
 
 class _DeliveryMapPageState extends State<DeliveryMapPage> {
   late final _map = DataLoader<_MapData>(_fetch)..load();
+  late final StreamSubscription<ShipperEvent> _events;
+  late final AppLifecycleListener _lifecycle;
+  DateTime _loadedAt = DateTime.now();
   bool _isDenied = false;
 
   @override
+  void initState() {
+    super.initState();
+    _events = widget.repository.events.listen(_onEvent);
+    // Vừa quay lại từ Cài đặt, có thể đã bật quyền vị trí hoặc GPS.
+    _lifecycle = AppLifecycleListener(onResume: _map.load);
+  }
+
+  /// Vẽ lại khi shipper di chuyển, không quá một lần mỗi 10 giây.
+  /// Mất mạng thì giữ bản đồ đang có.
+  void _onEvent(ShipperEvent event) {
+    final isDue =
+        DateTime.now().difference(_loadedAt) > const Duration(seconds: 10);
+    if (event is Reconnected ||
+        event is Moved && isDue && widget.repository.isOnline.value) {
+      _map.load();
+    }
+  }
+
+  @override
   void dispose() {
+    _events.cancel();
+    _lifecycle.dispose();
     _map.dispose();
     super.dispose();
   }
 
   Future<_MapData> _fetch() async {
+    _loadedAt = DateTime.now();
     final delivery = await widget.repository.delivery(widget.deliveryId);
     final isAllowed = await widget.repository.hasLocationPermission();
     return (

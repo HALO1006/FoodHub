@@ -9,6 +9,9 @@ class AuthRepository {
 
   final ApiClient _api;
 
+  /// Đã gắn phiên đăng nhập; các tính năng khác dùng chung để gọi máy chủ.
+  ApiClient get api => _api;
+
   /// [identifier]: email hoặc số điện thoại.
   Future<AuthSession> login(String identifier, String password) async =>
       AuthSession.fromJson(

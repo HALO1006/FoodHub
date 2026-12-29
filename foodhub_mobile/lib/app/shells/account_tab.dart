@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/state/auth_scope.dart';
-import '../../features/shipper/data/models/shipper_profile.dart';
+import '../../features/shipper/data/api/api_shipper_repository.dart';
 import '../../features/shipper/data/repositories/shipper_repository.dart';
-import '../../features/shipper/data/sample/sample_shipper_repository.dart';
 import '../../features/shipper/presentation/pages/application_page.dart';
 import '../../shared/enums/user_role.dart';
 import '../../shared/widgets/app_parts.dart';
@@ -109,10 +108,19 @@ class _ShipperSignUp extends StatefulWidget {
 }
 
 class _ShipperSignUpState extends State<_ShipperSignUp> {
-  // Nguồn dữ liệu của phần đăng ký; giữ lại để mở lần sau vẫn thấy hồ sơ đã gửi.
-  final ShipperRepository _repository = SampleShipperRepository(
-    application: ApplicationStatus.none,
-  );
+  late final ShipperRepository _repository;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = ApiShipperRepository.of(AuthScope.read(context));
+  }
+
+  @override
+  void dispose() {
+    _repository.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

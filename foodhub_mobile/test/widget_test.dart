@@ -19,10 +19,19 @@ void main() {
 
   testWidgets('a saved session opens the home of its role', (tester) async {
     final backend = FakeBackend(
-      (_) => okReply({
-        ...userJson,
-        'roles': ['SHIPPER'],
-      }),
+      (request) => switch (request.path) {
+        '/shipper-profile' => okReply({'status': 'APPROVED'}),
+        '/shipper/me/dashboard' => okReply({
+          'accepting': true,
+          'active': <Object>[],
+          'completedToday': 0,
+          'earnedToday': 0,
+        }),
+        _ => okReply({
+          ...userJson,
+          'roles': ['SHIPPER'],
+        }),
+      },
       stored: jsonEncode(sessionJson(1)),
     );
     await tester.pumpWidget(FoodHubApp(authController: backend.auth));

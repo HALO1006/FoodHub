@@ -20,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.foodhub.common.response.ApiResponse;
+import com.foodhub.realtime.RealtimeConfig;
 import com.foodhub.security.JwtAuthenticationFilter;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -70,6 +71,8 @@ public class SecurityConfig {
 								"/api/v1/products",
 								"/api/v1/products/*",
 								"/api/v1/vouchers",
+								"/api/v1/shipper-avatars/*",
+								RealtimeConfig.PATH, // authenticates with its first message
 								"/api/v1/payments/webhook/*"
 						).permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()

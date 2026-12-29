@@ -1,5 +1,6 @@
 package com.foodhub.delivery.controller;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +46,23 @@ public class DeliveryController {
 			@RequestParam(defaultValue = "10") int size
 	) {
 		return ApiResponse.ok(deliveryService.myDeliveries(status, page, size));
+	}
+
+	/** Finished deliveries, latest first, that ended from {@code from} until just before {@code to}. */
+	@GetMapping("/shipper/me/deliveries/history")
+	public ApiResponse<PageResponse<DeliveryResponse>> history(
+			@RequestParam(required = false) DeliveryStatus status,
+			@RequestParam(required = false) Instant from,
+			@RequestParam(required = false) Instant to,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "10") int size
+	) {
+		return ApiResponse.ok(deliveryService.history(status, from, to, page, size));
+	}
+
+	@GetMapping("/shipper/deliveries/{id}")
+	public ApiResponse<DeliveryResponse> delivery(@PathVariable UUID id) {
+		return ApiResponse.ok(deliveryService.get(id));
 	}
 
 	@PostMapping("/shipper/deliveries/{id}/accept")

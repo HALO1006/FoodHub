@@ -17,6 +17,16 @@ services:
     ports:
       - "6379:6379"
 
+  # Web page to view and edit the database: http://localhost:8081 (server: postgres).
+  # Only reachable from this computer; development only.
+  adminer:
+    image: adminer
+    container_name: foodhub-adminer
+    depends_on:
+      - postgres
+    ports:
+      - "127.0.0.1:8081:8080"
+
   # Only started with: docker compose --profile app up -d --build
   backend:
     profiles: ["app"]

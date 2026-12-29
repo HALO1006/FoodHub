@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>FoodHub dùng vị trí của Shipper để vẽ đường đi và cho khách theo dõi đơn đang giao.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FoodHub dùng ảnh bạn chọn làm ảnh đại diện.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

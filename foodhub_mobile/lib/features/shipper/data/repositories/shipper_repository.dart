@@ -3,17 +3,20 @@ import 'package:flutter/foundation.dart';
 import '../../../../shared/models/page_result.dart';
 import '../models/delivery.dart';
 import '../models/delivery_route.dart';
+import '../models/shipper_event.dart';
 import '../models/shipper_profile.dart';
 import '../models/shipper_stats.dart';
 
 /// Mọi dữ liệu mà giao diện Shipper cần, gồm cả quyền vị trí và tình trạng mạng.
 ///
-/// Giao diện chỉ biết lớp này. Hiện dùng `SampleShipperRepository`; khi có API và GPS thì
-/// viết một lớp khác rồi đổi tại `ShipperShell` và `AccountTab`, không phải sửa màn hình nào.
+/// Giao diện chỉ biết lớp này. App dùng `ApiShipperRepository`; test dùng `SampleShipperRepository`.
 /// Lỗi trả về dưới dạng `ApiException`; `fieldErrors` được hiện ngay dưới ô nhập.
 abstract interface class ShipperRepository {
   /// False thì mọi màn hình hiện thanh báo mất kết nối.
   ValueListenable<bool> get isOnline;
+
+  /// Những thay đổi không do shipper bấm: đơn mới, đơn bị hủy, vị trí thay đổi.
+  Stream<ShipperEvent> get events;
 
   Future<ShipperProfile> profile();
   Future<ShipperProfile> submitApplication(ShipperInfo info);
@@ -48,4 +51,7 @@ abstract interface class ShipperRepository {
   /// Trả về true khi người dùng đồng ý.
   Future<bool> requestLocationPermission();
   Future<DeliveryRoute> route(String deliveryId);
+
+  /// Ngừng nhận thông báo và ngừng gửi vị trí.
+  void dispose();
 }

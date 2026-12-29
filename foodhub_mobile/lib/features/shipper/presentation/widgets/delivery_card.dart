@@ -6,8 +6,9 @@ import '../../../../shared/widgets/app_badge.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../data/models/delivery.dart';
 
-String formatKm(double km) =>
-    '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+String formatKm(double? km) => km == null
+    ? 'Chưa rõ'
+    : '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
 
 AppBadge deliveryBadge(DeliveryStatus status) =>
     AppBadge(status.label, switch (status) {

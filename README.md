@@ -49,7 +49,7 @@ Dự án gồm hai phần:
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện quản trị và Shipper đầy đủ nhưng còn dùng dữ liệu mẫu; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện Shipper dùng dữ liệu thật, có thông báo tức thời và gửi vị trí GPS; giao diện quản trị đầy đủ nhưng còn dùng dữ liệu mẫu; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
 
 ## Công nghệ
 
@@ -262,7 +262,10 @@ Lỗi `VALIDATION_ERROR` có thêm `data` chứa thông báo theo từng trườ
 | Đơn hàng | `/orders`, `/restaurant/me/orders` | Theo vai trò và quyền trên từng đơn |
 | Thanh toán | `/orders/{id}/payments`, `/payments/{id}` | Khởi tạo, thử lại: `CUSTOMER`; xem: người liên quan đến đơn |
 | Webhook thanh toán | `/payments/webhook/{provider}` | Công khai, xác minh bằng chữ ký |
-| Giao hàng | `/shipper/**`, `/orders/{id}/tracking` | `SHIPPER`; theo dõi: người liên quan đến đơn |
+| Hồ sơ Shipper | `/shipper-profile` | Đã đăng nhập: khách gửi hồ sơ tại đây |
+| Giao hàng | `/shipper/**`, `/orders/{id}/tracking` | `SHIPPER` có hồ sơ đã duyệt; theo dõi: người liên quan đến đơn |
+| Duyệt Shipper | `/admin/shippers`, `/admin/shippers/{userId}/approve`, `/reject` | `ADMIN` |
+| Thông báo tức thời | WebSocket `/ws` | Gửi access token trong tin nhắn đầu tiên |
 | Mã giảm giá | `/vouchers`, `/vouchers/validate` | Xem: công khai; kiểm tra: đã đăng nhập |
 | Đánh giá | `/reviews`, `/restaurants/{id}/reviews` | Xem: công khai; viết, sửa: `CUSTOMER`; xóa: người viết hoặc `ADMIN` |
 | Yêu thích | `/favorites` | `CUSTOMER` |
@@ -348,6 +351,7 @@ stateDiagram-v2
 
 - Client không tự gán trạng thái đơn. Backend kiểm tra vai trò và trạng thái hiện tại, rồi ghi lại lịch sử mỗi lần chuyển.
 - Đơn được đưa vào danh sách chờ shipper ngay khi nhà hàng xác nhận. Shipper báo thất bại trước khi lấy món thì đơn quay lại danh sách này.
+- Shipper chỉ xem và nhận được đơn khi hồ sơ đã được duyệt và đang bật nhận đơn. Hai người cùng nhận một đơn thì chỉ người đầu tiên thành công, người sau nhận lỗi `409 DELIVERY_NOT_AVAILABLE`.
 - Nếu shipper hoàn tất mà chưa gửi vị trí lần nào, backend tự ghi thêm bước `DELIVERING`.
 - Khi đơn bị hủy hoặc từ chối, voucher được hoàn lại cho khách và các giao dịch chưa thanh toán bị hủy.
 
@@ -360,6 +364,20 @@ Giỏ hàng chỉ chứa món của một nhà hàng. Thêm món từ nhà hàng
 - Hỗ trợ `COD`, `VNPAY`, `MOMO`.
 - `status` và `paymentStatus` độc lập: nhà hàng có thể xác nhận đơn khi thanh toán online còn chờ kết quả, nhưng chỉ bắt đầu chuẩn bị món khi đã nhận được tiền.
 - Đơn online chỉ được ghi nhận đã trả tiền qua webhook có chữ ký hợp lệ và đúng số tiền, không dựa vào thông báo từ ứng dụng. Đơn COD được ghi nhận khi shipper giao thành công.
+
+### Thông báo tức thời
+
+App mở WebSocket `ws://<máy chủ>:8080/api/v1/ws` rồi trao đổi tin nhắn JSON:
+
+| Chiều | Tin nhắn | Ý nghĩa |
+|---|---|---|
+| App gửi | `{"type":"AUTH","token":"<accessToken>"}` | Phải gửi đầu tiên, máy chủ trả `READY`. Token hết hạn thì máy chủ đóng kết nối với mã `4001` |
+| App gửi | `{"type":"FOLLOW","orderId":"..."}` | Theo dõi một đơn mà mình được phép xem (`UNFOLLOW` để dừng) |
+| Máy chủ gửi | `LOCATION`, `ORDER_STATUS` | Vị trí shipper và trạng thái của đơn đang theo dõi |
+| Máy chủ gửi | `DELIVERY_AVAILABLE`, `DELIVERY_GONE` | Có đơn mới, đơn đã có người nhận; chỉ gửi cho shipper đang bật nhận đơn |
+| Máy chủ gửi | `DELIVERY_CHANGED` | Đơn mà shipper đang giữ đã sẵn sàng hoặc bị hủy |
+
+Phía app dùng `RealtimeClient` trong `foodhub_mobile/lib/core/network/`, đã có sẵn tự kết nối lại.
 
 ### Nhà hàng
 
@@ -456,7 +474,27 @@ Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng 
 2. Gọi `POST /api/v1/auth/login` với email và mật khẩu quản trị ở bước 4.
 3. Sao chép `accessToken`, bấm **Authorize**, dán token rồi gọi các API cần đăng nhập.
 
-Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`. Tài khoản shipper phải được admin duyệt: xem danh sách bằng `GET /api/v1/admin/users?status=INACTIVE`, duyệt bằng `PATCH /api/v1/admin/users/{id}/status` với `{"status":"ACTIVE"}`.
+Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`. Tài khoản shipper phải được admin duyệt: xem danh sách bằng `GET /api/v1/admin/users?status=INACTIVE`, duyệt bằng `PATCH /api/v1/admin/users/{id}/status` với `{"status":"ACTIVE"}`. Muốn nhận đơn còn phải có hồ sơ Shipper: khách gửi hồ sơ trong app (tab **Tài khoản > Đăng ký làm Shipper**), admin xem bằng `GET /api/v1/admin/shippers?status=PENDING` và duyệt bằng `POST /api/v1/admin/shippers/{userId}/approve`.
+
+### Thêm dữ liệu mẫu (không bắt buộc)
+
+Chạy backend bình thường **không** thêm dữ liệu gì ngoài tài khoản quản trị. Muốn có sẵn danh mục, nhà hàng, món và đơn hàng để thử, điền `SEED_PASSWORD` (tối thiểu 8 ký tự) vào `foodhub-backend/.env` rồi gõ:
+
+```powershell
+cd foodhub-backend
+.\seed
+```
+
+Bash: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--seed-demo-data`
+
+Lệnh chạy xong tự thoát, gõ được cả khi backend đang mở. Chạy lại chỉ thêm phần còn thiếu và bù cho đủ 3 đơn đang chờ shipper, không sửa hay xóa dữ liệu có sẵn. Các tài khoản dùng chung mật khẩu `SEED_PASSWORD`:
+
+| Email | Vai trò |
+|---|---|
+| `khach@foodhub.test` | Khách hàng, có 3 địa chỉ và lịch sử đơn |
+| `nhahang@foodhub.test`, `nhahang2@foodhub.test`... `nhahang6@foodhub.test` | Chủ của 6 nhà hàng |
+| `shipper@foodhub.test`, `shipper2@foodhub.test` | Shipper đã duyệt |
+| `choduyet@foodhub.test` | Khách có hồ sơ Shipper đang chờ duyệt |
 
 ### Bước 6. Chạy ứng dụng mobile
 

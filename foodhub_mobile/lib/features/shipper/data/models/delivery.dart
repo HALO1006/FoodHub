@@ -1,3 +1,5 @@
+import 'delivery_route.dart';
+
 enum DeliveryStatus {
   waitingShipper('WAITING_SHIPPER', 'Chờ nhận'),
   assigned('ASSIGNED', 'Đang đến lấy món'),
@@ -11,6 +13,12 @@ enum DeliveryStatus {
   final String label;
 
   bool get isActive => this == assigned || this == inTransit;
+
+  static DeliveryStatus fromCode(Object? code) => values.firstWhere(
+    (status) => status.code == code,
+    // PICKING_UP: máy chủ có khai báo nhưng chưa dùng.
+    orElse: () => assigned,
+  );
 }
 
 class DeliveryItem {
@@ -39,6 +47,8 @@ class Delivery {
     this.customerNote,
     this.finishedAt,
     this.failReason,
+    this.pickup,
+    this.dropoff,
   });
 
   /// Mã lỗi khi shipper khác đã nhận đơn trước.
@@ -52,8 +62,8 @@ class Delivery {
   final String pickupAddress;
   final String dropoffAddress;
 
-  /// Quãng đường từ nhà hàng đến khách.
-  final double distanceKm;
+  /// Đường thẳng từ nhà hàng đến khách; null khi địa chỉ chưa có tọa độ.
+  final double? distanceKm;
   final int deliveryFee;
 
   /// 0 khi khách đã thanh toán trực tuyến.
@@ -69,6 +79,10 @@ class Delivery {
   /// Lúc giao xong hoặc báo thất bại.
   final DateTime? finishedAt;
   final String? failReason;
+
+  /// Tọa độ nhà hàng và khách; tọa độ khách chỉ có sau khi đã nhận đơn.
+  final GeoPoint? pickup;
+  final GeoPoint? dropoff;
 
   Delivery copyWith({
     DeliveryStatus? status,
@@ -94,5 +108,7 @@ class Delivery {
     customerNote: customerNote,
     finishedAt: finishedAt ?? this.finishedAt,
     failReason: failReason ?? this.failReason,
+    pickup: pickup,
+    dropoff: dropoff,
   );
 }

@@ -98,7 +98,10 @@ class _ShipperProfilePageState extends State<ShipperProfilePage> {
                     Text(
                       profile.deliveryCount == 0
                           ? 'Chưa có đơn đã giao'
-                          : '$rating sao · ${Formatters.number(profile.deliveryCount)} đơn đã giao',
+                          : [
+                              if (profile.ratingAvg > 0) '$rating sao',
+                              '${Formatters.number(profile.deliveryCount)} đơn đã giao',
+                            ].join(' · '),
                       style: const TextStyle(color: AppColors.textSecondary),
                     ),
                   ],

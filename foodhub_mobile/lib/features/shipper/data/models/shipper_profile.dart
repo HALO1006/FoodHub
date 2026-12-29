@@ -5,7 +5,14 @@ enum ApplicationStatus {
   none,
   pending,
   approved,
-  rejected,
+  rejected;
+
+  static ApplicationStatus fromCode(Object? code) => switch (code) {
+    'PENDING' => pending,
+    'APPROVED' => approved,
+    'REJECTED' => rejected,
+    _ => none,
+  };
 }
 
 enum VehicleType {
@@ -16,6 +23,9 @@ enum VehicleType {
 
   final String code;
   final String label;
+
+  static VehicleType fromCode(Object? code) =>
+      code == electric.code ? electric : motorbike;
 }
 
 /// Phần shipper tự điền: khi đăng ký và khi sửa hồ sơ.
@@ -64,5 +74,7 @@ class ShipperProfile {
   final ShipperInfo? info;
   final String? rejectReason;
   final int deliveryCount;
+
+  /// 0 khi chưa có đánh giá.
   final double ratingAvg;
 }
