@@ -5,11 +5,16 @@ import java.util.UUID;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.foodhub.common.exception.ApiException;
+import com.foodhub.common.response.PageResponse;
+import com.foodhub.common.util.Pages;
 import com.foodhub.common.util.SlugUtils;
+import com.foodhub.common.util.TextSearch;
 import com.foodhub.category.dto.CategoryDtos.CategoryRequest;
 import com.foodhub.category.dto.CategoryDtos.CategoryResponse;
 import com.foodhub.category.entity.CategoryEntity;
@@ -32,6 +37,17 @@ public class CategoryService {
 		return categoryRepository.findByRestaurantIdIsNullAndActiveTrueOrderByDisplayOrderAscNameAsc().stream()
 				.map(CategoryService::toResponse)
 				.toList();
+	}
+
+	/** For admins: hidden categories included, and never cached. */
+	@Transactional(readOnly = true)
+	public PageResponse<CategoryResponse> search(String keyword, int page, int size) {
+		Specification<CategoryEntity> spec = (root, query, cb) -> keyword == null || keyword.isBlank()
+				? cb.isNull(root.get("restaurantId"))
+				: cb.and(cb.isNull(root.get("restaurantId")), TextSearch.contains(cb, root.get("name"), keyword));
+		Sort order = Sort.by("displayOrder", "name", "id");
+		return PageResponse.from(categoryRepository.findAll(spec, Pages.of(page, size, order))
+				.map(CategoryService::toResponse));
 	}
 
 	@Transactional(readOnly = true)

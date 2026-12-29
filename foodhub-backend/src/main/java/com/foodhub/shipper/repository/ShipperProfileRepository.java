@@ -6,8 +6,10 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,7 +19,8 @@ import com.foodhub.shipper.entity.ShipperStatus;
 
 import jakarta.persistence.LockModeType;
 
-public interface ShipperProfileRepository extends JpaRepository<ShipperProfileEntity, UUID> {
+public interface ShipperProfileRepository
+		extends JpaRepository<ShipperProfileEntity, UUID>, JpaSpecificationExecutor<ShipperProfileEntity> {
 
 	@EntityGraph(attributePaths = "user")
 	Optional<ShipperProfileEntity> findByUserId(UUID userId);
@@ -28,12 +31,11 @@ public interface ShipperProfileRepository extends JpaRepository<ShipperProfileEn
 
 	boolean existsByIdentityNumberAndStatusNotAndUserIdNot(String identityNumber, ShipperStatus status, UUID userId);
 
-	@EntityGraph(attributePaths = "user")
-	Page<ShipperProfileEntity> findByStatus(ShipperStatus status, Pageable pageable);
+	long countByStatus(ShipperStatus status);
 
 	@Override
 	@EntityGraph(attributePaths = "user")
-	Page<ShipperProfileEntity> findAll(Pageable pageable);
+	Page<ShipperProfileEntity> findAll(Specification<ShipperProfileEntity> spec, Pageable pageable);
 
 	/** Everyone who should hear about a new delivery. */
 	@Query("""

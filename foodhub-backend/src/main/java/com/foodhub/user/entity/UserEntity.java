@@ -60,6 +60,10 @@ public class UserEntity {
 	@Column(nullable = false, length = 30)
 	private UserStatus status = UserStatus.ACTIVE;
 
+	/** Why an admin locked the account. */
+	@Column(name = "status_reason", columnDefinition = "TEXT")
+	private String statusReason;
+
 	@Column(name = "email_verified", nullable = false)
 	private boolean emailVerified = false;
 

@@ -14,6 +14,11 @@ enum OrderStatus {
   final String code;
   final String label;
 
+  static OrderStatus fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => pending,
+  );
+
   bool get isClosedUnfulfilled => this == rejected || this == cancelled;
 }
 
@@ -26,6 +31,11 @@ enum PaymentMethod {
 
   final String code;
   final String label;
+
+  static PaymentMethod fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => cod,
+  );
 }
 
 enum PaymentStatus {
@@ -39,6 +49,11 @@ enum PaymentStatus {
 
   final String code;
   final String label;
+
+  static PaymentStatus fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => unpaid,
+  );
 }
 
 class AdminOrder {

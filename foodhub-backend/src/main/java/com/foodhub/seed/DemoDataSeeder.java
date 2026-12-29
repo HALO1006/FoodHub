@@ -64,6 +64,9 @@ import com.foodhub.user.entity.UserRoleEntity;
 import com.foodhub.user.repository.AddressRepository;
 import com.foodhub.user.repository.RoleRepository;
 import com.foodhub.user.repository.UserRepository;
+import com.foodhub.voucher.entity.DiscountType;
+import com.foodhub.voucher.entity.VoucherEntity;
+import com.foodhub.voucher.repository.VoucherRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -110,6 +113,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 	private final DeliveryRepository deliveryRepository;
 	private final DeliveryTrackingRepository trackingRepository;
 	private final ReviewRepository reviewRepository;
+	private final VoucherRepository voucherRepository;
 	private final DeliveryFeeCalculator deliveryFeeCalculator;
 
 	private record Shop(RestaurantEntity restaurant, List<ProductEntity> products) {
@@ -140,6 +144,9 @@ public class DemoDataSeeder implements ApplicationRunner {
 		for (int i = 0; i < SampleMenu.RESTAURANTS.size(); i++) {
 			shops.add(shop(i, passwordHash));
 		}
+		pendingRestaurant(passwordHash);
+		voucher("CHAOBAN", "Chào bạn mới", 20, 30000, -7, 60);
+		voucher("HETHAN", "Mã đã hết hạn", 50, 50000, -40, -10);
 		seedOrders(customer, addresses, shops, shipper, otherShipper);
 		log.info("Sample data is ready. Log in with khach{}, nhahang{} or shipper{}", DOMAIN, DOMAIN, DOMAIN);
 	}
@@ -216,12 +223,34 @@ public class DemoDataSeeder implements ApplicationRunner {
 		}
 		UserEntity owner = account("nhahang" + (index == 0 ? "" : index + 1), "Chủ " + sample.name(),
 				"090000010" + index, RoleName.RESTAURANT, passwordHash);
+		RestaurantEntity restaurant = restaurant(sample, slug, owner, RestaurantStatus.APPROVED);
+
+		CategoryEntity category = category(sample.category(), sample.photo(), index);
+		List<ProductEntity> products = new ArrayList<>();
+		for (SampleMenu.Dish dish : sample.dishes()) {
+			products.add(productRepository.save(product(restaurant, category, dish, sample.photo(), products.size())));
+		}
+		return new Shop(restaurant, products);
+	}
+
+	/** Waits for an admin to approve or reject it. */
+	private void pendingRestaurant(String passwordHash) {
+		SampleMenu.Restaurant sample = SampleMenu.PENDING_RESTAURANT;
+		String slug = "demo-" + SlugUtils.toSlug(sample.name());
+		if (restaurantRepository.findBySlug(slug).isEmpty()) {
+			UserEntity owner = account("quanmoi", "Chủ " + sample.name(), "0900000120", RoleName.RESTAURANT, passwordHash);
+			restaurant(sample, slug, owner, RestaurantStatus.PENDING);
+		}
+	}
+
+	private RestaurantEntity restaurant(SampleMenu.Restaurant sample, String slug, UserEntity owner,
+			RestaurantStatus status) {
 		RestaurantEntity restaurant = new RestaurantEntity();
 		restaurant.setOwner(owner);
 		restaurant.setName(sample.name());
 		restaurant.setSlug(slug);
 		restaurant.setDescription(sample.description());
-		restaurant.setPhone("090000010" + index);
+		restaurant.setPhone(owner.getPhone());
 		restaurant.setLogoUrl(sample.photo());
 		restaurant.setCoverImageUrl(sample.photo());
 		restaurant.setAddressLine(sample.addressLine());
@@ -233,7 +262,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		// Equal hours mean open all day, so ordering works whenever someone tries the app.
 		restaurant.setOpenTime(LocalTime.MIDNIGHT);
 		restaurant.setCloseTime(LocalTime.MIDNIGHT);
-		restaurant.setStatus(RestaurantStatus.APPROVED);
+		restaurant.setStatus(status);
 		restaurantRepository.save(restaurant);
 
 		RestaurantMemberEntity member = new RestaurantMemberEntity();
@@ -241,13 +270,25 @@ public class DemoDataSeeder implements ApplicationRunner {
 		member.setUser(owner);
 		member.setMemberRole(MemberRole.OWNER);
 		memberRepository.save(member);
+		return restaurant;
+	}
 
-		CategoryEntity category = category(sample.category(), sample.photo(), index);
-		List<ProductEntity> products = new ArrayList<>();
-		for (SampleMenu.Dish dish : sample.dishes()) {
-			products.add(productRepository.save(product(restaurant, category, dish, sample.photo(), products.size())));
+	private void voucher(String code, String title, int percent, int maxDiscount, int startDay, int endDay) {
+		if (voucherRepository.findByCodeIgnoreCase(code).isPresent()) {
+			return;
 		}
-		return new Shop(restaurant, products);
+		Instant now = Instant.now();
+		VoucherEntity voucher = new VoucherEntity();
+		voucher.setCode(code);
+		voucher.setTitle(title);
+		voucher.setDiscountType(DiscountType.PERCENTAGE);
+		voucher.setDiscountValue(BigDecimal.valueOf(percent));
+		voucher.setMaxDiscountAmount(BigDecimal.valueOf(maxDiscount));
+		voucher.setMinOrderAmount(BigDecimal.valueOf(50000));
+		voucher.setUsageLimit(100);
+		voucher.setStartAt(now.plus(Duration.ofDays(startDay)));
+		voucher.setEndAt(now.plus(Duration.ofDays(endDay)));
+		voucherRepository.save(voucher);
 	}
 
 	private CategoryEntity category(String name, String photo, int displayOrder) {
@@ -313,7 +354,8 @@ public class DemoDataSeeder implements ApplicationRunner {
 		int[] daysAgo = { 58, 44, 36, 30, 23, 16, 12, 9, 6, 5, 4, 3, 2, 1, 1, 0 };
 		int number = 0;
 		for (int days : daysAgo) {
-			boolean failed = days == 30 || days == 4;
+			// The first of these was paid online, so it is one that needs a refund.
+			boolean failed = days == 16 || days == 4;
 			Instant placedAt = now.minus(Duration.ofDays(days)).minus(Duration.ofMinutes(90));
 			OrderEntity order = order(++number, customer, addresses, shops,
 					failed ? OrderStatus.CANCELLED : OrderStatus.DELIVERED, placedAt, shipper);

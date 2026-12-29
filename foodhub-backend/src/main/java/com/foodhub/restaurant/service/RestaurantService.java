@@ -146,7 +146,8 @@ public class RestaurantService {
 	@Transactional(readOnly = true)
 	public MyRestaurantResponse getMine() {
 		RestaurantMemberEntity member = restaurantAccess.myMembership();
-		return new MyRestaurantResponse(member.getMemberRole(), toResponse(member.getRestaurant()));
+		RestaurantEntity restaurant = member.getRestaurant();
+		return new MyRestaurantResponse(member.getMemberRole(), toResponse(restaurant), restaurant.getStatusReason());
 	}
 
 	private static Predicate hasProduct(

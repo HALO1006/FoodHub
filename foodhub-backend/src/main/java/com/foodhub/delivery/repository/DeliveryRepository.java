@@ -58,6 +58,8 @@ public interface DeliveryRepository
 	long countByStatusAndOrderStatusAndOrderOrderCodeStartingWith(
 			DeliveryStatus status, OrderStatus orderStatus, String orderCodePrefix);
 
+	boolean existsByShipperIdAndStatusIn(UUID shipperId, Collection<DeliveryStatus> statuses);
+
 	long countByShipperIdAndStatus(UUID shipperId, DeliveryStatus status);
 
 	@Query("""

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.foodhub.common.exception.ApiException;
 import com.foodhub.common.response.PageResponse;
 import com.foodhub.common.util.Pages;
+import com.foodhub.common.util.TextSearch;
 import com.foodhub.order.entity.OrderEntity;
 import com.foodhub.restaurant.entity.RestaurantEntity;
 import com.foodhub.restaurant.repository.RestaurantRepository;
@@ -27,6 +28,7 @@ import com.foodhub.voucher.dto.VoucherDtos.VoucherResponse;
 import com.foodhub.voucher.entity.DiscountType;
 import com.foodhub.voucher.entity.VoucherEntity;
 import com.foodhub.voucher.entity.VoucherRedemptionEntity;
+import com.foodhub.voucher.entity.VoucherState;
 import com.foodhub.voucher.repository.VoucherRedemptionRepository;
 import com.foodhub.voucher.repository.VoucherRepository;
 
@@ -123,9 +125,41 @@ public class VoucherService {
 				});
 	}
 
+	/** Every voucher, for admins; the keyword matches the code or title. */
 	@Transactional(readOnly = true)
-	public PageResponse<VoucherResponse> listAll(int page, int size) {
-		return PageResponse.from(voucherRepository.findAll(Pages.newest(page, size)).map(VoucherService::toResponse));
+	public PageResponse<VoucherResponse> search(String keyword, VoucherState state, int page, int size) {
+		Instant now = Instant.now();
+		Specification<VoucherEntity> spec = (root, query, cb) -> {
+			List<Predicate> predicates = new ArrayList<>();
+			if (keyword != null && !keyword.isBlank()) {
+				predicates.add(cb.or(
+						TextSearch.contains(cb, root.get("code"), keyword),
+						TextSearch.contains(cb, root.get("title"), keyword)));
+			}
+			if (state != null) {
+				Predicate ended = cb.or(
+						cb.lessThanOrEqualTo(root.<Instant>get("endAt"), now),
+						cb.and(cb.isNotNull(root.get("usageLimit")), cb.greaterThanOrEqualTo(
+								root.<Integer>get("usedCount"), root.<Integer>get("usageLimit"))));
+				Predicate started = cb.lessThanOrEqualTo(root.<Instant>get("startAt"), now);
+				Predicate active = cb.isTrue(root.get("active"));
+				predicates.add(switch (state) {
+					case ENDED -> ended;
+					case DISABLED -> cb.and(cb.not(ended), cb.not(active));
+					case UPCOMING -> cb.and(cb.not(ended), active, cb.not(started));
+					case RUNNING -> cb.and(cb.not(ended), active, started);
+				});
+			}
+			return cb.and(predicates.toArray(Predicate[]::new));
+		};
+		return PageResponse.from(voucherRepository.findAll(spec, Pages.newest(page, size)).map(VoucherService::toResponse));
+	}
+
+	@Transactional
+	public VoucherResponse setActive(UUID id, boolean active) {
+		VoucherEntity voucher = findForUpdate(id);
+		voucher.setActive(active);
+		return toResponse(voucher);
 	}
 
 	@Transactional
@@ -142,13 +176,12 @@ public class VoucherService {
 		return toResponse(voucher);
 	}
 
-	/** A voucher that was already used is only deactivated, to keep the order history intact. */
+	/** A voucher that was already used stays, to keep the order history intact; it can only be switched off. */
 	@Transactional
 	public void delete(UUID id) {
 		VoucherEntity voucher = findForUpdate(id);
 		if (redemptionRepository.existsByVoucherId(id)) {
-			voucher.setActive(false);
-			return;
+			throw ApiException.conflict("VOUCHER_IN_USE", "Mã này đã có khách dùng nên không xóa được, hãy tắt mã");
 		}
 		voucherRepository.delete(voucher);
 	}
@@ -164,6 +197,9 @@ public class VoucherService {
 		if (request.discountType() == DiscountType.PERCENTAGE
 				&& request.discountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
 			throw ApiException.badRequest("Giảm giá phần trăm không được vượt quá 100");
+		}
+		if (request.usageLimit() != null && request.usageLimit() < voucher.getUsedCount()) {
+			throw ApiException.badRequest("Tổng số lượt không được ít hơn số lượt đã dùng");
 		}
 		String code = request.code().trim().toUpperCase(Locale.ROOT);
 		voucherRepository.findByCodeIgnoreCase(code)
@@ -199,7 +235,8 @@ public class VoucherService {
 
 	private static VoucherResponse toResponse(VoucherEntity v) {
 		return new VoucherResponse(
-				v.getId(), v.getRestaurant() == null ? null : v.getRestaurant().getId(), v.getCode(), v.getTitle(),
+				v.getId(), v.getRestaurant() == null ? null : v.getRestaurant().getId(),
+				v.getRestaurant() == null ? null : v.getRestaurant().getName(), v.getCode(), v.getTitle(),
 				v.getDescription(), v.getDiscountType(), v.getDiscountValue(), v.getMaxDiscountAmount(),
 				v.getMinOrderAmount(), v.getUsageLimit(), v.getUsageLimitPerUser(), v.getUsedCount(),
 				v.getStartAt(), v.getEndAt(), v.isActive());

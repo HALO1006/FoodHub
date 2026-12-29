@@ -66,7 +66,8 @@ public final class RestaurantDtos {
 	) {
 	}
 
-	public record MyRestaurantResponse(MemberRole memberRole, RestaurantResponse restaurant) {
+	/** {@code statusReason}: why an admin rejected or locked it; not shown to the public. */
+	public record MyRestaurantResponse(MemberRole memberRole, RestaurantResponse restaurant, String statusReason) {
 	}
 
 }

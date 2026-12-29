@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.foodhub.delivery.dto.DeliveryDtos.DeliveryResponse;
+import com.foodhub.shipper.entity.ShipperState;
 import com.foodhub.shipper.entity.VehicleType;
-import com.foodhub.user.entity.UserStatus;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -68,7 +68,9 @@ public final class ShipperDtos {
 	public record AdminShipperResponse(
 			UUID userId,
 			String email,
-			UserStatus accountStatus,
+			ShipperState state,
+			/** Why the application was rejected or the account was locked. */
+			String statusReason,
 			ShipperProfileResponse profile,
 			boolean accepting,
 			Instant submittedAt,

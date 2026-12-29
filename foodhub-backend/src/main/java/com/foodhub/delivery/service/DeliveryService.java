@@ -4,9 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -53,9 +51,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DeliveryService {
 
-	private static final Set<DeliveryStatus> ACTIVE =
-			EnumSet.of(DeliveryStatus.ASSIGNED, DeliveryStatus.PICKING_UP, DeliveryStatus.IN_TRANSIT);
-
 	private final DeliveryRepository deliveryRepository;
 	private final DeliveryTrackingRepository trackingRepository;
 	private final ProductRepository productRepository;
@@ -91,7 +86,7 @@ public class DeliveryService {
 	@Transactional(readOnly = true)
 	public List<DeliveryResponse> activeDeliveries() {
 		return deliveryRepository
-				.findByShipperIdAndStatusInOrderByAssignedAtAsc(SecurityUtils.currentUserId(), ACTIVE).stream()
+				.findByShipperIdAndStatusInOrderByAssignedAtAsc(SecurityUtils.currentUserId(), DeliveryStatus.ACTIVE).stream()
 				.map(d -> toResponse(d, true))
 				.toList();
 	}

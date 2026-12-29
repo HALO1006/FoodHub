@@ -6,6 +6,11 @@ enum DiscountType {
 
   final String code;
   final String label;
+
+  static DiscountType fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => fixedAmount,
+  );
 }
 
 /// Tình trạng hiện tại, suy ra từ thời gian, lượt dùng và nút bật/tắt.

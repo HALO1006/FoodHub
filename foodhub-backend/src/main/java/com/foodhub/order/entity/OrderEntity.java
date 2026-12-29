@@ -103,6 +103,13 @@ public class OrderEntity {
 	@Column(name = "cancelled_by")
 	private UUID cancelledBy;
 
+	/** When and by whom a manual refund was confirmed. */
+	@Column(name = "refunded_at")
+	private Instant refundedAt;
+
+	@Column(name = "refunded_by")
+	private UUID refundedBy;
+
 	@Column(name = "placed_at", nullable = false, updatable = false)
 	private Instant placedAt = Instant.now();
 

@@ -122,7 +122,9 @@ class RestaurantSpec extends PartnerSpec<AdminRestaurant, RestaurantStatus> {
       'Giới thiệu': item.description,
       'Điện thoại': item.phone,
       'Địa chỉ': item.address,
-      'Giờ mở cửa': '${item.openTime} – ${item.closeTime}',
+      'Giờ mở cửa': item.openTime == item.closeTime
+          ? 'Cả ngày'
+          : '${item.openTime} – ${item.closeTime}',
       'Đánh giá': _rating(item.ratingAvg, '${item.ratingCount} lượt'),
       'Ngày đăng ký': Formatters.dateTime(item.createdAt),
     },

@@ -9,6 +9,11 @@ enum RestaurantStatus {
   const RestaurantStatus(this.code);
 
   final String code;
+
+  static RestaurantStatus fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => pending,
+  );
 }
 
 class AdminRestaurant {
@@ -35,6 +40,8 @@ class AdminRestaurant {
   final String description;
   final String phone;
   final String address;
+
+  /// Dạng 08:00; trùng nhau hoặc cùng để trống là mở cả ngày.
   final String openTime;
   final String closeTime;
   final String ownerName;

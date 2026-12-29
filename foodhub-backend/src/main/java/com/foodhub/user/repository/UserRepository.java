@@ -4,21 +4,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.foodhub.user.entity.RoleName;
 import com.foodhub.user.entity.UserEntity;
-import com.foodhub.user.entity.UserStatus;
 
 import jakarta.persistence.LockModeType;
 
-public interface UserRepository extends JpaRepository<UserEntity, UUID> {
+public interface UserRepository extends JpaRepository<UserEntity, UUID>, JpaSpecificationExecutor<UserEntity> {
 
 	boolean existsByEmailIgnoreCase(String email);
 
@@ -47,17 +45,7 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
 	@Query("SELECT ur.user.id FROM UserRoleEntity ur WHERE ur.role.name = :role")
 	List<UUID> findIdsByRole(@Param("role") RoleName role);
 
-	/** Pass an empty keyword to match everyone: PostgreSQL cannot infer the type of a null one. */
-	@Query("""
-			SELECT u FROM UserEntity u
-			WHERE (:status IS NULL OR u.status = :status)
-			  AND (LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-			       OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
-			""")
-	Page<UserEntity> searchUsers(
-			@Param("keyword") String keyword,
-			@Param("status") UserStatus status,
-			Pageable pageable
-	);
+	@Query("SELECT COUNT(ur) FROM UserRoleEntity ur WHERE ur.role.name = :role")
+	long countByRole(@Param("role") RoleName role);
 
 }

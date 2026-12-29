@@ -14,7 +14,7 @@ import com.foodhub.common.response.ApiResponse;
 import com.foodhub.common.response.PageResponse;
 import com.foodhub.order.dto.OrderDtos.ReasonRequest;
 import com.foodhub.shipper.dto.ShipperDtos.AdminShipperResponse;
-import com.foodhub.shipper.entity.ShipperStatus;
+import com.foodhub.shipper.entity.ShipperState;
 import com.foodhub.shipper.service.ShipperProfileService;
 
 import jakarta.validation.Valid;
@@ -30,11 +30,12 @@ public class AdminShipperController {
 
 	@GetMapping
 	public ApiResponse<PageResponse<AdminShipperResponse>> list(
-			@RequestParam(required = false) ShipperStatus status,
+			@RequestParam(required = false) String keyword,
+			@RequestParam(required = false) ShipperState status,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		return ApiResponse.ok(profileService.list(status, page, size));
+		return ApiResponse.ok(profileService.list(keyword, status, page, size));
 	}
 
 	@PostMapping("/{userId}/approve")
@@ -47,6 +48,18 @@ public class AdminShipperController {
 			@PathVariable UUID userId, @Valid @RequestBody ReasonRequest request
 	) {
 		return ApiResponse.ok("Đã từ chối Shipper", profileService.reject(userId, request.reason()));
+	}
+
+	@PostMapping("/{userId}/lock")
+	public ApiResponse<AdminShipperResponse> lock(
+			@PathVariable UUID userId, @Valid @RequestBody ReasonRequest request
+	) {
+		return ApiResponse.ok("Đã khóa Shipper", profileService.lock(userId, request.reason()));
+	}
+
+	@PostMapping("/{userId}/unlock")
+	public ApiResponse<AdminShipperResponse> unlock(@PathVariable UUID userId) {
+		return ApiResponse.ok("Đã mở khóa Shipper", profileService.unlock(userId));
 	}
 
 }
