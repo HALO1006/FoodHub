@@ -49,7 +49,7 @@ Dự án gồm hai phần:
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; các màn hình nghiệp vụ chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện quản trị và Shipper đầy đủ nhưng còn dùng dữ liệu mẫu; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
 
 ## Công nghệ
 
@@ -121,6 +121,7 @@ foodhub_mobile/
 │   ├── shared/                   # Dùng chung giữa các tính năng
 │   │   ├── enums/                # Vai trò, trạng thái đơn, trạng thái thanh toán
 │   │   ├── models/               # ApiResponse, PageResponse
+│   │   ├── state/                # Tải dữ liệu cho màn hình, giữ trạng thái tải/lỗi
 │   │   └── widgets/              # Nút, ô nhập, trạng thái tải/lỗi/rỗng
 │   └── features/
 │       ├── auth/                 # Chào mừng, đăng nhập (cả Google, GitHub), đăng ký, quên mật khẩu bằng OTP
@@ -484,7 +485,7 @@ flutter run --dart-define=API_BASE_URL=http://<IP-may-tinh>:8080/api/v1
 Thay vì đặt biến môi trường mỗi lần mở terminal, ghi chúng vào file `.env`:
 
 - **Backend:** `foodhub-backend/.env`. Backend tự đọc file này khi chạy `.\mvnw.cmd spring-boot:run` từ thư mục `foodhub-backend`. Biến đặt trong terminal vẫn được ưu tiên hơn file.
-- **Mobile:** `foodhub_mobile/.env`, đọc khi chạy `flutter run --dart-define-from-file=.env`.
+- **Mobile:** `foodhub_mobile/.env`, đọc khi chạy `flutter run --dart-define-from-file=.env`. Điền `GOOGLE_MAPS_API_KEY` để màn bản đồ của Shipper trên Android dùng Google Maps; thiếu khóa thì app vẽ bản đồ minh họa.
 
 Chưa có file thì chép từ mẫu: `Copy-Item .env.example .env` (chạy trong từng thư mục). Mỗi dòng có dạng `KEY=giá trị`, không dùng dấu nháy. Hai file `.env` đã nằm trong `.gitignore` nên không bị đẩy lên Git; chỉ `.env.example` được commit.
 

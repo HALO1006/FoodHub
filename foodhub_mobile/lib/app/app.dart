@@ -87,6 +87,9 @@ class _FoodHubAppState extends State<FoodHubApp> {
         navigatorKey: _navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        locale: const Locale('vi'),
+        supportedLocales: const [Locale('vi')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         onGenerateInitialRoutes: (_) => [
           AppRouter.onGenerateRoute(
             const RouteSettings(name: AppRouter.splash),

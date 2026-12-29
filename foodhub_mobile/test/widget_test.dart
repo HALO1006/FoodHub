@@ -28,7 +28,21 @@ void main() {
     await tester.pumpWidget(FoodHubApp(authController: backend.auth));
     await tester.pumpAndSettle();
     expect(find.text('FoodHub Tài xế'), findsOneWidget);
-    expect(find.text('Thu nhập'), findsOneWidget);
+    expect(find.widgetWithText(NavigationBar, 'Thu nhập'), findsOneWidget);
+  });
+
+  testWidgets('a customer can open the shipper sign-up', (tester) async {
+    final backend = FakeBackend(
+      (_) => okReply(userJson),
+      stored: jsonEncode(sessionJson(1)),
+    );
+    await tester.pumpWidget(FoodHubApp(authController: backend.auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tài khoản'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đăng ký làm Shipper'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đăng ký ngay'), findsOneWidget);
   });
 
   testWidgets('a rejected saved session opens the welcome page', (

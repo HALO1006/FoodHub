@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Ô nhập có nhãn phía trên; [isPassword] thêm nút ẩn/hiện nội dung.
@@ -17,6 +18,8 @@ class AppTextField extends StatefulWidget {
     this.textInputAction = TextInputAction.next,
     this.autofillHints,
     this.isPassword = false,
+    this.maxLines = 1,
+    this.inputFormatters,
     this.onSubmitted,
   });
 
@@ -35,6 +38,8 @@ class AppTextField extends StatefulWidget {
   final TextInputAction textInputAction;
   final Iterable<String>? autofillHints;
   final bool isPassword;
+  final int maxLines;
+  final List<TextInputFormatter>? inputFormatters;
   final VoidCallback? onSubmitted;
 
   @override
@@ -73,6 +78,8 @@ class _AppTextFieldState extends State<AppTextField> {
           textInputAction: widget.textInputAction,
           autofillHints: widget.autofillHints,
           obscureText: _obscured,
+          maxLines: widget.maxLines,
+          inputFormatters: widget.inputFormatters,
           onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(

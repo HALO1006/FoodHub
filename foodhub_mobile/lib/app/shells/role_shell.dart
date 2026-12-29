@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/auth/presentation/state/auth_scope.dart';
 import '../../shared/enums/user_role.dart';
 import '../theme.dart';
+import 'account_tab.dart';
 
 class _Tab {
   const _Tab(this.label, this.icon, this.selectedIcon);
@@ -12,7 +13,7 @@ class _Tab {
   final IconData selectedIcon;
 }
 
-/// Khung chính của từng vai trò, với thanh điều hướng dưới theo thiết kế.
+/// Khung chính của khách hàng và nhà hàng, với thanh điều hướng dưới theo thiết kế.
 /// Các tab chưa làm hiển thị "đang phát triển"; tab cuối là tài khoản.
 class RoleShell extends StatefulWidget {
   const RoleShell({super.key, required this.role});
@@ -37,20 +38,8 @@ class RoleShell extends StatefulWidget {
       _Tab('Thực đơn', Icons.restaurant_menu_outlined, Icons.restaurant_menu),
       _Tab('Báo cáo', Icons.bar_chart_outlined, Icons.bar_chart),
     ],
-    UserRole.shipper => const [
-      _Tab('Hoạt động', Icons.two_wheeler_outlined, Icons.two_wheeler),
-      _Tab(
-        'Thu nhập',
-        Icons.account_balance_wallet_outlined,
-        Icons.account_balance_wallet,
-      ),
-      _Tab('Hiệu suất', Icons.insights_outlined, Icons.insights),
-    ],
-    UserRole.admin => const [
-      _Tab('Tổng quan', Icons.dashboard_outlined, Icons.dashboard),
-      _Tab('Đơn hàng', Icons.receipt_long_outlined, Icons.receipt_long),
-      _Tab('Đối tác', Icons.storefront_outlined, Icons.storefront),
-    ],
+    // Dùng ShipperShell và AdminShell.
+    UserRole.shipper || UserRole.admin => const [],
   };
 
   @override
@@ -78,7 +67,7 @@ class _RoleShellState extends State<RoleShell> {
         index: _index,
         children: [
           for (final tab in tabs.take(accountIndex)) _ComingSoon(tab: tab),
-          const _AccountTab(),
+          const AccountTab(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -133,127 +122,6 @@ class _ComingSoon extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AccountTab extends StatelessWidget {
-  const _AccountTab();
-
-  Future<void> _confirmLogout(BuildContext context) async {
-    final auth = AuthScope.read(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Đăng xuất?'),
-        content: const Text('Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
-      ),
-    );
-    // FoodHubApp đưa người dùng về trang chào mừng khi phiên kết thúc.
-    if (confirmed == true) await auth.logout();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final user = AuthScope.watch(context).user;
-    if (user == null) return const SizedBox.shrink();
-    final initial = user.fullName.trim().isEmpty
-        ? '?'
-        : user.fullName.trim().characters.first.toUpperCase();
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.primary,
-                foregroundImage: user.avatarUrl == null
-                    ? null
-                    : NetworkImage(user.avatarUrl!),
-                child: Text(
-                  initial,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.fullName,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      user.email,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                    if (user.phone != null)
-                      Text(
-                        user.phone!,
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final role in user.roles)
-                          Chip(
-                            label: Text(role.label),
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: AppColors.primarySoft,
-                            side: BorderSide.none,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => _confirmLogout(context),
-          icon: const Icon(Icons.logout),
-          label: const Text('Đăng xuất'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.error,
-            minimumSize: const Size.fromHeight(48),
-            side: const BorderSide(color: AppColors.divider),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radius),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
