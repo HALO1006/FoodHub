@@ -11,8 +11,10 @@ import '../features/auth/presentation/pages/verify_code_page.dart';
 import '../features/auth/presentation/pages/welcome_page.dart';
 import '../features/auth/presentation/state/auth_scope.dart';
 import '../shared/enums/user_role.dart';
+import 'shells/admin_shell.dart';
 import 'shells/role_gate.dart';
 import 'shells/role_shell.dart';
+import 'shells/shipper_shell.dart';
 
 class AppRouter {
   const AppRouter._();
@@ -73,6 +75,10 @@ class AppRouter {
 
   static Widget _shell(UserRole role) => RoleGate(
     role: role,
-    child: RoleShell(role: role),
+    child: switch (role) {
+      UserRole.admin => const AdminShell(),
+      UserRole.shipper => const ShipperShell(),
+      _ => RoleShell(role: role),
+    },
   );
 }

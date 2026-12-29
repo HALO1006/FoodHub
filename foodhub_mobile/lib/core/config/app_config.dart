@@ -27,6 +27,16 @@ class AppConfig {
     'GOOGLE_IOS_CLIENT_ID',
   );
 
+  /// Khóa Google Maps, đặt bằng `--dart-define=GOOGLE_MAPS_API_KEY=...`. Hiện chỉ cấu hình cho Android;
+  /// thiếu khóa hoặc chạy trên nền tảng khác thì app vẽ bản đồ minh họa.
+  static const String _googleMapsApiKey = String.fromEnvironment(
+    'GOOGLE_MAPS_API_KEY',
+  );
+  static bool get hasGoogleMaps =>
+      _googleMapsApiKey.isNotEmpty &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android;
+
   /// Client ID của GitHub OAuth App, cùng giá trị với máy chủ; đổi bằng `--dart-define=GITHUB_CLIENT_ID=...`.
   /// Client ID là thông tin công khai. Client secret chỉ nằm ở máy chủ, không bao giờ đưa vào app.
   static const String githubClientId = _githubOverride == ''

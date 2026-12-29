@@ -19,7 +19,9 @@ class AppColors {
   static const Color success = Color(0xFFA8F398);
   static const Color onSuccess = Color(0xFF14532D);
   static const Color amberSoft = Color(0xFFFFDDB5);
+  static const Color onAmber = Color(0xFF7A4A00);
   static const Color error = Color(0xFFD32F2F);
+  static const Color errorSoft = Color(0xFFFDEAEA);
 }
 
 class AppTheme {
