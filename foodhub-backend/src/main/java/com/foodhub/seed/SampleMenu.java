@@ -78,6 +78,10 @@ final class SampleMenu {
 							new Dish("Sữa chua nếp cẩm", "Sữa chua nhà làm", 25000, null),
 							new Dish("Bánh flan", "Một phần 2 cái", 20000, null))));
 
+	static final Restaurant PENDING_RESTAURANT = new Restaurant("Cơm", "Quán Chay An Nhiên",
+			"Món chay nấu trong ngày, không bột ngọt.", "60 Nguyễn Đình Chiểu", "Phường Đa Kao", "Quận 1",
+			10.7886, 106.7003, commons("Com-Tam-2008.jpg"), List.of());
+
 	static final List<Place> CUSTOMER_PLACES = List.of(
 			new Place("Nhà", "268 Lý Thường Kiệt", "Phường 14", "Quận 10", 10.7726, 106.6578),
 			new Place("Công ty", "2 Hải Triều", "Phường Bến Nghé", "Quận 1", 10.7717, 106.7044),

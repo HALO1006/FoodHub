@@ -161,11 +161,6 @@ public class OrderService {
 	}
 
 	@Transactional(readOnly = true)
-	public PageResponse<OrderSummaryResponse> listAll(OrderStatus status, int page, int size) {
-		return search(null, null, status, page, size);
-	}
-
-	@Transactional(readOnly = true)
 	public OrderResponse get(UUID id) {
 		return toResponse(orderAccess.requireVisible(id));
 	}
@@ -254,9 +249,7 @@ public class OrderService {
 	private PageResponse<OrderSummaryResponse> search(String relation, UUID relationId, OrderStatus status, int page, int size) {
 		Specification<OrderEntity> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
-			if (relation != null) {
-				predicates.add(cb.equal(root.get(relation).get("id"), relationId));
-			}
+			predicates.add(cb.equal(root.get(relation).get("id"), relationId));
 			if (status != null) {
 				predicates.add(cb.equal(root.get("status"), status));
 			}

@@ -1,11 +1,12 @@
 package com.foodhub.shipper.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.foodhub.common.exception.ApiException;
 import com.foodhub.common.response.PageResponse;
 import com.foodhub.common.util.Pages;
+import com.foodhub.common.util.PhoneUtils;
+import com.foodhub.common.util.TextSearch;
 import com.foodhub.delivery.entity.DeliveryStatus;
 import com.foodhub.delivery.repository.DeliveryRepository;
 import com.foodhub.notification.service.NotificationService;
@@ -22,15 +25,19 @@ import com.foodhub.shipper.dto.ShipperDtos.ShipperInfoRequest;
 import com.foodhub.shipper.dto.ShipperDtos.ShipperInfoResponse;
 import com.foodhub.shipper.dto.ShipperDtos.ShipperProfileResponse;
 import com.foodhub.shipper.entity.ShipperProfileEntity;
+import com.foodhub.shipper.entity.ShipperState;
 import com.foodhub.shipper.entity.ShipperStatus;
 import com.foodhub.shipper.entity.VehicleType;
 import com.foodhub.shipper.repository.ShipperProfileRepository;
 import com.foodhub.user.entity.RoleName;
 import com.foodhub.user.entity.UserEntity;
 import com.foodhub.user.entity.UserRoleEntity;
+import com.foodhub.user.entity.UserStatus;
 import com.foodhub.user.repository.RoleRepository;
 import com.foodhub.user.repository.UserRepository;
+import com.foodhub.user.service.AccountStatusService;
 
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 
 /** Applying to become a shipper, the admin's decision, and the profile afterwards. */
@@ -46,6 +53,7 @@ public class ShipperProfileService {
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
 	private final NotificationService notificationService;
+	private final AccountStatusService accountStatusService;
 
 	@Transactional(readOnly = true)
 	public ShipperProfileResponse mine() {
@@ -109,19 +117,72 @@ public class ShipperProfileService {
 		requireApproved().setAccepting(accepting);
 	}
 
+	/** The keyword matches the name, email, phone number or license plate. */
 	@Transactional(readOnly = true)
-	public PageResponse<AdminShipperResponse> list(ShipperStatus status, int page, int size) {
-		Pageable pageable = Pages.newest(page, size);
-		Page<ShipperProfileEntity> result = status == null
-				? profileRepository.findAll(pageable)
-				: profileRepository.findByStatus(status, pageable);
-		return PageResponse.from(result.map(this::toAdminResponse));
+	public PageResponse<AdminShipperResponse> list(String keyword, ShipperState state, int page, int size) {
+		Specification<ShipperProfileEntity> spec = (root, query, cb) -> {
+			List<Predicate> predicates = new ArrayList<>();
+			if (keyword != null && !keyword.isBlank()) {
+				predicates.add(cb.or(
+						TextSearch.contains(cb, root.get("fullName"), keyword),
+						TextSearch.contains(cb, root.get("user").get("email"), keyword),
+						TextSearch.contains(cb, root.get("phone"), PhoneUtils.normalize(keyword)),
+						TextSearch.contains(cb, root.get("licensePlate"), keyword)));
+			}
+			if (state != null) {
+				Predicate accountActive = cb.equal(root.get("user").get("status"), UserStatus.ACTIVE);
+				predicates.add(switch (state) {
+					case PENDING -> cb.and(accountActive, cb.equal(root.get("status"), ShipperStatus.PENDING));
+					case ACTIVE -> cb.and(accountActive, cb.equal(root.get("status"), ShipperStatus.APPROVED));
+					case LOCKED -> cb.or(cb.not(accountActive), cb.equal(root.get("status"), ShipperStatus.REJECTED));
+				});
+			}
+			return cb.and(predicates.toArray(Predicate[]::new));
+		};
+		return PageResponse.from(profileRepository.findAll(spec, Pages.newest(page, size)).map(this::toAdminResponse));
 	}
 
 	/** Adds the SHIPPER role; the account keeps its other roles. */
 	@Transactional
 	public AdminShipperResponse approve(UUID userId) {
-		ShipperProfileEntity profile = decide(userId, ShipperStatus.APPROVED);
+		return grant(decide(userId, ShipperStatus.PENDING, ShipperStatus.APPROVED));
+	}
+
+	/** Locks the whole account, which also ends its sessions. */
+	@Transactional
+	public AdminShipperResponse lock(UUID userId, String reason) {
+		ShipperProfileEntity profile = findForUpdate(userId);
+		if (stateOf(profile) != ShipperState.ACTIVE) {
+			throw alreadyReviewed();
+		}
+		if (deliveryRepository.existsByShipperIdAndStatusIn(userId, DeliveryStatus.ACTIVE)) {
+			throw ApiException.conflict("SHIPPER_DELIVERING", "Shipper đang giữ đơn, hãy khóa sau khi giao xong");
+		}
+		accountStatusService.change(userId, UserStatus.BANNED, reason);
+		profile.setAccepting(false);
+		return toAdminResponse(profile);
+	}
+
+	/** Reopens a locked account, or accepts an application that was rejected earlier. */
+	@Transactional
+	public AdminShipperResponse unlock(UUID userId) {
+		ShipperProfileEntity profile = findForUpdate(userId);
+		if (stateOf(profile) != ShipperState.LOCKED) {
+			throw alreadyReviewed();
+		}
+		if (profile.getUser().getStatus() != UserStatus.ACTIVE) {
+			accountStatusService.change(userId, UserStatus.ACTIVE, null);
+		}
+		if (profile.getStatus() != ShipperStatus.REJECTED) {
+			return toAdminResponse(profile);
+		}
+		requireOwnIdentityNumber(profile.getIdentityNumber(), userId);
+		profile.setRejectReason(null);
+		return grant(decide(userId, ShipperStatus.REJECTED, ShipperStatus.APPROVED));
+	}
+
+	private AdminShipperResponse grant(ShipperProfileEntity profile) {
+		UUID userId = profile.getUser().getId();
 		UserEntity user = userRepository.findWithRolesById(userId).orElseThrow();
 		if (user.getUserRoles().stream().noneMatch(r -> r.getRole().getName() == RoleName.SHIPPER)) {
 			UserRoleEntity role = new UserRoleEntity();
@@ -136,18 +197,34 @@ public class ShipperProfileService {
 
 	@Transactional
 	public AdminShipperResponse reject(UUID userId, String reason) {
-		ShipperProfileEntity profile = decide(userId, ShipperStatus.REJECTED);
+		ShipperProfileEntity profile = decide(userId, ShipperStatus.PENDING, ShipperStatus.REJECTED);
 		profile.setRejectReason(reason.trim());
 		notificationService.notifyUser(userId, "SHIPPER_REJECTED", "Hồ sơ Shipper bị từ chối", reason.trim(),
 				REFERENCE, userId);
 		return toAdminResponse(profile);
 	}
 
-	private ShipperProfileEntity decide(UUID userId, ShipperStatus decision) {
-		ShipperProfileEntity profile = profileRepository.findByUserIdForUpdate(userId)
+	private ShipperProfileEntity findForUpdate(UUID userId) {
+		return profileRepository.findByUserIdForUpdate(userId)
 				.orElseThrow(() -> ApiException.notFound("SHIPPER_NOT_FOUND", "Không tìm thấy hồ sơ Shipper"));
-		if (profile.getStatus() != ShipperStatus.PENDING) {
-			throw ApiException.conflict("SHIPPER_ALREADY_REVIEWED", "Hồ sơ này đã được xử lý");
+	}
+
+	private static ApiException alreadyReviewed() {
+		return ApiException.conflict("SHIPPER_ALREADY_REVIEWED",
+				"Hồ sơ này đã được xử lý, vui lòng tải lại danh sách");
+	}
+
+	private static ShipperState stateOf(ShipperProfileEntity profile) {
+		if (profile.getUser().getStatus() != UserStatus.ACTIVE || profile.getStatus() == ShipperStatus.REJECTED) {
+			return ShipperState.LOCKED;
+		}
+		return profile.getStatus() == ShipperStatus.PENDING ? ShipperState.PENDING : ShipperState.ACTIVE;
+	}
+
+	private ShipperProfileEntity decide(UUID userId, ShipperStatus expected, ShipperStatus decision) {
+		ShipperProfileEntity profile = findForUpdate(userId);
+		if (profile.getStatus() != expected) {
+			throw alreadyReviewed();
 		}
 		profile.setStatus(decision);
 		profile.setReviewedBy(SecurityUtils.currentUserId());
@@ -161,10 +238,7 @@ public class ShipperProfileService {
 		if (license == null && request.vehicleType() == VehicleType.MOTORBIKE) {
 			throw ApiException.badRequest("Vui lòng nhập số giấy phép lái xe");
 		}
-		if (profileRepository.existsByIdentityNumberAndStatusNotAndUserIdNot(
-				request.identityNumber(), ShipperStatus.REJECTED, userId)) {
-			throw ApiException.conflict("IDENTITY_NUMBER_EXISTS", "Số căn cước đã được dùng cho một Shipper khác");
-		}
+		requireOwnIdentityNumber(request.identityNumber(), userId);
 		profile.setFullName(request.fullName().trim());
 		profile.setPhone(request.phone());
 		profile.setIdentityNumber(request.identityNumber());
@@ -176,6 +250,13 @@ public class ShipperProfileService {
 		profile.setLicenseNumber(license);
 		if (request.avatarBase64() != null && !request.avatarBase64().isBlank()) {
 			avatarService.save(userId, request.avatarBase64());
+		}
+	}
+
+	private void requireOwnIdentityNumber(String identityNumber, UUID userId) {
+		if (profileRepository.existsByIdentityNumberAndStatusNotAndUserIdNot(
+				identityNumber, ShipperStatus.REJECTED, userId)) {
+			throw ApiException.conflict("IDENTITY_NUMBER_EXISTS", "Số căn cước đã được dùng cho một Shipper khác");
 		}
 	}
 
@@ -192,8 +273,10 @@ public class ShipperProfileService {
 	}
 
 	private AdminShipperResponse toAdminResponse(ShipperProfileEntity p) {
-		return new AdminShipperResponse(p.getUser().getId(), p.getUser().getEmail(), p.getUser().getStatus(),
-				toResponse(p), p.isAccepting(), p.getCreatedAt(), p.getReviewedAt());
+		UserEntity user = p.getUser();
+		String reason = user.getStatus() == UserStatus.ACTIVE ? p.getRejectReason() : user.getStatusReason();
+		return new AdminShipperResponse(user.getId(), user.getEmail(), stateOf(p), reason, toResponse(p),
+				p.isAccepting(), p.getCreatedAt(), p.getReviewedAt());
 	}
 
 }

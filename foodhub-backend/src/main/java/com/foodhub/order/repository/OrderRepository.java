@@ -66,8 +66,8 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID>, JpaSp
 
 	@Query("""
 			SELECT COALESCE(SUM(o.totalAmount), 0) FROM OrderEntity o
-			WHERE o.status = :status AND o.completedAt >= :from
+			WHERE o.status = :status AND o.placedAt >= :from
 			""")
-	BigDecimal sumTotalByStatusSince(@Param("status") OrderStatus status, @Param("from") Instant from);
+	BigDecimal sumTotalByStatusPlacedSince(@Param("status") OrderStatus status, @Param("from") Instant from);
 
 }

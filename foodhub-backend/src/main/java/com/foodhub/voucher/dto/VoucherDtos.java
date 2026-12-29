@@ -9,6 +9,7 @@ import com.foodhub.voucher.entity.DiscountType;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -20,7 +21,8 @@ public final class VoucherDtos {
 
 	public record VoucherRequest(
 			UUID restaurantId,
-			@NotBlank @Size(max = 50) String code,
+			@NotBlank @Size(max = 50)
+			@Pattern(regexp = "\\s*[A-Za-z0-9]+\\s*", message = "Mã chỉ gồm chữ không dấu và số") String code,
 			@NotBlank @Size(max = 150) String title,
 			String description,
 			@NotNull DiscountType discountType,
@@ -38,6 +40,7 @@ public final class VoucherDtos {
 	public record VoucherResponse(
 			UUID id,
 			UUID restaurantId,
+			String restaurantName,
 			String code,
 			String title,
 			String description,
@@ -52,6 +55,9 @@ public final class VoucherDtos {
 			Instant endAt,
 			boolean isActive
 	) {
+	}
+
+	public record VoucherActiveRequest(@NotNull Boolean active) {
 	}
 
 	public record ValidateVoucherRequest(

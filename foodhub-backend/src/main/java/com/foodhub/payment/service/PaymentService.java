@@ -136,6 +136,23 @@ public class PaymentService {
 				.ifPresent(p -> markPaid(order, p));
 	}
 
+	/** An admin returned the money of a cancelled or rejected order outside the system. */
+	@Transactional
+	public void markRefunded(UUID orderId) {
+		OrderEntity order = workflow.lock(orderId);
+		if (!order.getStatus().isClosedUnfulfilled() || order.getPaymentStatus() != PaymentStatus.PAID) {
+			throw ApiException.conflict("REFUND_NOT_NEEDED", "Đơn này không cần hoàn tiền hoặc đã được hoàn");
+		}
+		paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId).stream()
+				.filter(p -> p.getStatus() == PaymentState.SUCCEEDED)
+				.forEach(p -> p.setStatus(PaymentState.REFUNDED));
+		order.setPaymentStatus(PaymentStatus.REFUNDED);
+		order.setRefundedAt(Instant.now());
+		order.setRefundedBy(SecurityUtils.currentUserId());
+		notificationService.notifyUser(order.getCustomer().getId(), "PAYMENT_REFUNDED", "Đã hoàn tiền",
+				"Đơn hàng " + order.getOrderCode() + " đã được hoàn tiền", "ORDER", order.getId());
+	}
+
 	private void markPaid(OrderEntity order, PaymentEntity payment) {
 		payment.setStatus(PaymentState.SUCCEEDED);
 		payment.setPaidAt(Instant.now());

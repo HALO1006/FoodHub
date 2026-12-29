@@ -81,6 +81,10 @@ public class RestaurantEntity extends AuditedEntity {
 	@Column(nullable = false, length = 30)
 	private RestaurantStatus status = RestaurantStatus.PENDING;
 
+	/** Why an admin rejected or locked it. */
+	@Column(name = "status_reason", columnDefinition = "TEXT")
+	private String statusReason;
+
 	@Column(name = "rating_avg", nullable = false, precision = 3, scale = 2)
 	private BigDecimal ratingAvg = BigDecimal.ZERO;
 

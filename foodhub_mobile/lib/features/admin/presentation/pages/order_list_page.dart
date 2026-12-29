@@ -76,7 +76,7 @@ class _OrderListPageState extends State<OrderListPage> {
               _filter(() => _refundOnly = value.first),
         ),
         SearchField(
-          hint: 'Tìm theo mã đơn, ví dụ FH-11200',
+          hint: 'Tìm theo mã đơn, ví dụ FH2026',
           onChanged: (value) => _filter(() => _keyword = value),
         ),
         if (!_refundOnly)

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/admin/data/api/api_admin_repository.dart';
 import '../../features/admin/data/models/admin_restaurant.dart';
 import '../../features/admin/data/models/admin_user.dart';
 import '../../features/admin/data/repositories/admin_repository.dart';
-import '../../features/admin/data/sample/sample_admin_repository.dart';
 import '../../features/admin/presentation/pages/category_list_page.dart';
 import '../../features/admin/presentation/pages/customer_list_page.dart';
 import '../../features/admin/presentation/pages/dashboard_page.dart';
@@ -13,6 +13,7 @@ import '../../features/admin/presentation/pages/report_page.dart';
 import '../../features/admin/presentation/pages/voucher_list_page.dart';
 import '../../features/admin/presentation/state/admin_section.dart';
 import '../../features/admin/presentation/state/partner_spec.dart';
+import '../../features/auth/presentation/state/auth_scope.dart';
 import '../theme.dart';
 import 'account_tab.dart';
 
@@ -35,7 +36,7 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   // Nơi duy nhất chọn nguồn dữ liệu của giao diện quản trị.
   late final AdminRepository _repository =
-      widget.repository ?? SampleAdminRepository();
+      widget.repository ?? ApiAdminRepository(AuthScope.read(context).api);
   AdminSection _section = AdminSection.dashboard;
   bool _startWithPending = false;
 

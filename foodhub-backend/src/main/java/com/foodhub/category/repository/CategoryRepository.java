@@ -5,10 +5,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import com.foodhub.category.entity.CategoryEntity;
 
-public interface CategoryRepository extends JpaRepository<CategoryEntity, UUID> {
+public interface CategoryRepository extends JpaRepository<CategoryEntity, UUID>, JpaSpecificationExecutor<CategoryEntity> {
 
 	List<CategoryEntity> findByRestaurantIdIsNullAndActiveTrueOrderByDisplayOrderAscNameAsc();
 

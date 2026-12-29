@@ -8,8 +8,7 @@ import '../models/voucher.dart';
 
 /// Mọi dữ liệu mà giao diện quản trị cần.
 ///
-/// Giao diện chỉ biết lớp này. Hiện dùng `SampleAdminRepository`; khi có API thì viết
-/// một lớp khác gọi máy chủ và đổi tại `AdminShell`, không phải sửa màn hình nào.
+/// Giao diện chỉ biết lớp này. App dùng `ApiAdminRepository`; test dùng `SampleAdminRepository`.
 /// Lỗi trả về dưới dạng `ApiException`; `fieldErrors` được hiện ngay dưới ô nhập.
 abstract interface class AdminRepository {
   Future<DashboardSummary> dashboard();

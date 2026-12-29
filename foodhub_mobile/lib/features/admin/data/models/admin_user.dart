@@ -6,6 +6,11 @@ enum UserStatus {
   const UserStatus(this.code);
 
   final String code;
+
+  static UserStatus fromCode(Object? code) => values.firstWhere(
+    (value) => value.code == code,
+    orElse: () => inactive,
+  );
 }
 
 class Customer {

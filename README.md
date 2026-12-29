@@ -49,7 +49,7 @@ Dự án gồm hai phần:
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện Shipper dùng dữ liệu thật, có thông báo tức thời và gửi vị trí GPS; giao diện quản trị đầy đủ nhưng còn dùng dữ liệu mẫu; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện quản trị và Shipper dùng dữ liệu thật; Shipper có thông báo tức thời và gửi vị trí GPS; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
 
 ## Công nghệ
 
@@ -264,13 +264,29 @@ Lỗi `VALIDATION_ERROR` có thêm `data` chứa thông báo theo từng trườ
 | Webhook thanh toán | `/payments/webhook/{provider}` | Công khai, xác minh bằng chữ ký |
 | Hồ sơ Shipper | `/shipper-profile` | Đã đăng nhập: khách gửi hồ sơ tại đây |
 | Giao hàng | `/shipper/**`, `/orders/{id}/tracking` | `SHIPPER` có hồ sơ đã duyệt; theo dõi: người liên quan đến đơn |
-| Duyệt Shipper | `/admin/shippers`, `/admin/shippers/{userId}/approve`, `/reject` | `ADMIN` |
 | Thông báo tức thời | WebSocket `/ws` | Gửi access token trong tin nhắn đầu tiên |
 | Mã giảm giá | `/vouchers`, `/vouchers/validate` | Xem: công khai; kiểm tra: đã đăng nhập |
 | Đánh giá | `/reviews`, `/restaurants/{id}/reviews` | Xem: công khai; viết, sửa: `CUSTOMER`; xóa: người viết hoặc `ADMIN` |
 | Yêu thích | `/favorites` | `CUSTOMER` |
 | Thông báo | `/notifications` | Đã đăng nhập |
-| Quản trị | `/admin/**` | `ADMIN` |
+| Quản trị | `/admin/**`, xem bảng dưới | `ADMIN` |
+
+Các API quản trị (`ADMIN`). Danh sách nào cũng lọc, tìm theo `keyword` và phân trang cùng lúc được:
+
+| Endpoint | Chức năng |
+|---|---|
+| `GET /admin/dashboard` | Số liệu tổng quan, 5 đơn và 5 nhà hàng mới nhất |
+| `GET /admin/report?from=&to=&group=DAY` | Thống kê theo `DAY`, `MONTH`, `YEAR` (giờ Việt Nam) của các đơn đặt từ `from` đến trước `to` |
+| `GET /admin/users?role=&status=&keyword=` | Tìm theo tên, email, số điện thoại |
+| `PATCH /admin/users/{id}/status` | Khóa (`BANNED`) hoặc mở (`ACTIVE`); tài khoản bị khóa mất quyền truy cập ngay |
+| `GET /admin/restaurants?status=&keyword=` | Kèm thông tin chủ quán |
+| `POST /admin/restaurants/{id}/approve`, `/reject`, `/lock`, `/unlock` | `/reject` và `/lock` phải có `reason` |
+| `GET /admin/shippers?status=&keyword=` | `status` là `PENDING`, `ACTIVE` hoặc `LOCKED` |
+| `POST /admin/shippers/{userId}/approve`, `/reject`, `/lock`, `/unlock` | Không khóa được Shipper đang giữ đơn |
+| `GET /admin/orders?keyword=&status=&from=&to=&needsRefund=` | `keyword` là mã đơn |
+| `GET /admin/orders/{id}`, `POST /admin/orders/{id}/refund` | Chi tiết và lịch sử; đánh dấu đã hoàn tiền thủ công |
+| `GET /admin/categories` | Gồm cả danh mục đang ẩn; thêm, sửa, xóa qua `/categories` |
+| `/admin/vouchers`, `PATCH /admin/vouchers/{id}/active` | Lọc theo `state`; voucher đã có khách dùng thì chỉ tắt được, không xóa được |
 
 Ví dụ tìm kiếm (không phân biệt dấu tiếng Việt):
 
@@ -474,7 +490,7 @@ Lần chạy đầu cần Internet để tải thư viện. Backend sẵn sàng 
 2. Gọi `POST /api/v1/auth/login` với email và mật khẩu quản trị ở bước 4.
 3. Sao chép `accessToken`, bấm **Authorize**, dán token rồi gọi các API cần đăng nhập.
 
-Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`. Tài khoản shipper phải được admin duyệt: xem danh sách bằng `GET /api/v1/admin/users?status=INACTIVE`, duyệt bằng `PATCH /api/v1/admin/users/{id}/status` với `{"status":"ACTIVE"}`. Muốn nhận đơn còn phải có hồ sơ Shipper: khách gửi hồ sơ trong app (tab **Tài khoản > Đăng ký làm Shipper**), admin xem bằng `GET /api/v1/admin/shippers?status=PENDING` và duyệt bằng `POST /api/v1/admin/shippers/{userId}/approve`.
+Token hết hạn sau 15 phút; khi gặp lỗi 401 hãy đăng nhập lại. Tài khoản quản trị không tự đăng ký được, còn khách hàng, nhà hàng và shipper đăng ký qua `POST /api/v1/auth/register` với `role` là `CUSTOMER`, `RESTAURANT` hoặc `SHIPPER`. Tài khoản shipper phải được admin duyệt: xem danh sách bằng `GET /api/v1/admin/users?status=INACTIVE`, duyệt bằng `PATCH /api/v1/admin/users/{id}/status` với `{"status":"ACTIVE"}`. Muốn nhận đơn còn phải có hồ sơ Shipper: khách gửi hồ sơ trong app (tab **Tài khoản > Đăng ký làm Shipper**), admin duyệt trong app ở mục **Shipper > Hồ sơ chờ duyệt**.
 
 ### Thêm dữ liệu mẫu (không bắt buộc)
 
@@ -495,6 +511,9 @@ Lệnh chạy xong tự thoát, gõ được cả khi backend đang mở. Chạy
 | `nhahang@foodhub.test`, `nhahang2@foodhub.test`... `nhahang6@foodhub.test` | Chủ của 6 nhà hàng |
 | `shipper@foodhub.test`, `shipper2@foodhub.test` | Shipper đã duyệt |
 | `choduyet@foodhub.test` | Khách có hồ sơ Shipper đang chờ duyệt |
+| `quanmoi@foodhub.test` | Chủ nhà hàng đang chờ duyệt |
+
+Ngoài ra có 2 mã giảm giá (`CHAOBAN` còn hạn, `HETHAN` đã hết hạn) và 1 đơn cần hoàn tiền để thử phần quản trị.
 
 ### Bước 6. Chạy ứng dụng mobile
 
