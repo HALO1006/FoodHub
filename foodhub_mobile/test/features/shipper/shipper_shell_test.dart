@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:foodhub_mobile/features/shipper/data/models/shipper_profile.dart';
+import 'package:foodhub_mobile/shared/enums/application_status.dart';
 
 import 'shipper_test_support.dart';
 

@@ -1,11 +1,11 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/exceptions/api_exception.dart';
+import '../../../../shared/enums/application_status.dart';
 import '../../../../shared/models/page_result.dart';
+import '../../../../shared/sample/sample_tools.dart';
 import '../models/delivery.dart';
-import '../models/delivery_route.dart';
+import '../../../../shared/models/delivery_route.dart';
 import '../models/shipper_profile.dart';
 import '../models/shipper_stats.dart';
 import '../repositories/shipper_repository.dart';
@@ -30,8 +30,6 @@ class SampleShipperRepository implements ShipperRepository {
                ratingAvg: 4.9,
              );
 
-  static const int pageSize = 10;
-
   final Duration latency;
   final ShipperSampleData _data;
 
@@ -55,17 +53,6 @@ class SampleShipperRepository implements ShipperRepository {
     }
     return body();
   });
-
-  PageResult<T> _page<T>(Iterable<T> items, int page) {
-    final all = items.toList();
-    final start = min(page * pageSize, all.length);
-    return PageResult(
-      content: all.sublist(start, min(start + pageSize, all.length)),
-      page: page,
-      size: pageSize,
-      totalElements: all.length,
-    );
-  }
 
   @override
   Future<ShipperProfile> profile() => _reply(() {
@@ -136,7 +123,7 @@ class SampleShipperRepository implements ShipperRepository {
 
   @override
   Future<PageResult<Delivery>> availableTasks({int page = 0}) =>
-      _reply(() => _page(_data.tasks, page));
+      _reply(() => samplePage(_data.tasks, page));
 
   Delivery _find(String id) =>
       [..._active, ..._data.tasks, ..._data.history].firstWhere(
@@ -231,7 +218,7 @@ class SampleShipperRepository implements ShipperRepository {
     DateTime? to,
     int page = 0,
   }) => _reply(
-    () => _page(
+    () => samplePage(
       _data.history.where(
         (d) =>
             (status == null || d.status == status) &&

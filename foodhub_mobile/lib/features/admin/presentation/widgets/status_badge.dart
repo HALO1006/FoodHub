@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/widgets/app_badge.dart';
-import '../../data/models/admin_order.dart';
 import '../../data/models/admin_restaurant.dart';
 import '../../data/models/admin_user.dart';
-import '../../data/models/voucher.dart';
 
 String customerStatusLabel(UserStatus status) => switch (status) {
   UserStatus.active => 'Đang hoạt động',
@@ -40,20 +38,6 @@ class StatusBadge extends StatelessWidget {
         RestaurantStatus.approved => BadgeTone.good,
         RestaurantStatus.suspended => BadgeTone.bad,
         RestaurantStatus.closed => BadgeTone.neutral,
-      });
-
-  StatusBadge.order(OrderStatus status)
-    : this._(status.label, switch (status) {
-        OrderStatus.delivered => BadgeTone.good,
-        OrderStatus.rejected || OrderStatus.cancelled => BadgeTone.bad,
-        _ => BadgeTone.waiting,
-      });
-
-  StatusBadge.voucher(VoucherState state)
-    : this._(state.label, switch (state) {
-        VoucherState.running => BadgeTone.good,
-        VoucherState.upcoming => BadgeTone.waiting,
-        VoucherState.ended || VoucherState.disabled => BadgeTone.neutral,
       });
 
   const StatusBadge.needsRefund() : this._('Cần hoàn tiền', BadgeTone.bad);

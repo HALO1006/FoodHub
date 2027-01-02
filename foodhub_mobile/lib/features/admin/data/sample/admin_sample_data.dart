@@ -1,10 +1,12 @@
 import 'dart:math';
 
+import '../../../../shared/enums/order_status.dart';
+import '../../../../shared/models/order_item.dart';
+import '../../../category/data/models/food_category.dart';
+import '../../../voucher/data/models/voucher.dart';
 import '../models/admin_order.dart';
 import '../models/admin_restaurant.dart';
 import '../models/admin_user.dart';
-import '../models/food_category.dart';
-import '../models/voucher.dart';
 
 class SampleOrder {
   const SampleOrder(this.detail, {this.shipperId});
@@ -250,7 +252,7 @@ class AdminSampleData {
     final first = _random.nextInt(_menu.length);
     final items = [
       for (var i = 0; i <= _random.nextInt(3); i++)
-        AdminOrderItem(
+        OrderItem(
           name: _menu[(first + i) % _menu.length].$1,
           unitPrice: _menu[(first + i) % _menu.length].$2,
           quantity: 1 + _random.nextInt(2),

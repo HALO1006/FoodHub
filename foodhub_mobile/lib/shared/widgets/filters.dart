@@ -99,26 +99,32 @@ class FilterChips<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.isScrollable = false,
   });
 
   final Map<T, String> options;
   final T selected;
   final ValueChanged<T> onSelected;
 
+  /// Xếp trên một hàng cuộn ngang, dùng khi có nhiều lựa chọn.
+  final bool isScrollable;
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final MapEntry(key: value, value: label) in options.entries)
-          _FilterChip(
-            label: label,
-            isSelected: value == selected,
-            onTap: () => onSelected(value),
-          ),
-      ],
-    );
+    final chips = [
+      for (final MapEntry(key: value, value: label) in options.entries)
+        _FilterChip(
+          label: label,
+          isSelected: value == selected,
+          onTap: () => onSelected(value),
+        ),
+    ];
+    return isScrollable
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(spacing: 8, children: chips),
+          )
+        : Wrap(spacing: 8, runSpacing: 4, children: chips);
   }
 }
 

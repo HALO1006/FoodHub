@@ -143,21 +143,26 @@ mixin ActionRunner<W extends StatefulWidget> on State<W> {
   bool isBusy = false;
 
   /// Trả về null khi thao tác lỗi (đã báo cho người dùng).
+  /// [onError] trả về true khi màn hình tự xử lý lỗi đó, không cần báo nữa.
   Future<R?> perform<R extends Object>(
     Future<R> Function() action, {
     required String success,
+    bool Function(Object error)? onError,
   }) async {
     if (isBusy) return null;
     setState(() => isBusy = true);
     R? result;
     var message = success;
+    var isHandled = false;
     try {
       result = await action();
     } catch (error) {
+      isHandled = onError?.call(error) ?? false;
       message = errorMessageOf(error);
     }
     if (!mounted) return null;
     setState(() => isBusy = false);
+    if (isHandled) return null;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../shared/models/page_result.dart';
 import '../models/delivery.dart';
-import '../models/delivery_route.dart';
+import '../../../../shared/models/delivery_route.dart';
 import '../models/shipper_profile.dart';
 import '../models/shipper_stats.dart';
 

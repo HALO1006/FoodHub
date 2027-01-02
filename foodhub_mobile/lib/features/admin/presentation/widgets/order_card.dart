@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../data/models/admin_order.dart';
+import '../../../../shared/widgets/app_badge.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../../data/models/admin_order.dart';
 import 'status_badge.dart';
 
 class OrderCard extends StatelessWidget {
@@ -45,7 +46,7 @@ class OrderCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 4,
             children: [
-              StatusBadge.order(order.status),
+              orderBadge(order.status),
               if (order.needsRefund) const StatusBadge.needsRefund(),
             ],
           ),

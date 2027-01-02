@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/state/auth_scope.dart';
-import '../../features/shipper/data/models/shipper_profile.dart';
 import '../../features/shipper/data/repositories/shipper_repository.dart';
 import '../../features/shipper/data/sample/sample_shipper_repository.dart';
 import '../../features/shipper/presentation/pages/application_page.dart';
-import '../../shared/enums/user_role.dart';
-import '../../shared/widgets/app_parts.dart';
+import '../../shared/enums/application_status.dart';
+import '../../shared/widgets/link_card.dart';
 import '../theme.dart';
 
 /// Thông tin người đang đăng nhập và nút đăng xuất, dùng chung cho mọi vai trò.
@@ -89,11 +88,6 @@ class AccountTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        if (user.hasRole(UserRole.customer) &&
-            !user.hasRole(UserRole.shipper)) ...[
-          const _ShipperSignUp(),
-          const SizedBox(height: 16),
-        ],
         const LogoutButton(),
       ],
     );
@@ -101,14 +95,14 @@ class AccountTab extends StatelessWidget {
 }
 
 /// Lối vào đăng ký Shipper dành cho khách hàng.
-class _ShipperSignUp extends StatefulWidget {
-  const _ShipperSignUp();
+class ShipperSignUp extends StatefulWidget {
+  const ShipperSignUp({super.key});
 
   @override
-  State<_ShipperSignUp> createState() => _ShipperSignUpState();
+  State<ShipperSignUp> createState() => _ShipperSignUpState();
 }
 
-class _ShipperSignUpState extends State<_ShipperSignUp> {
+class _ShipperSignUpState extends State<ShipperSignUp> {
   // Nguồn dữ liệu của phần đăng ký; giữ lại để mở lần sau vẫn thấy hồ sơ đã gửi.
   final ShipperRepository _repository = SampleShipperRepository(
     application: ApplicationStatus.none,
@@ -116,24 +110,13 @@ class _ShipperSignUpState extends State<_ShipperSignUp> {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return LinkCard(
+      icon: Icons.two_wheeler,
+      label: 'Đăng ký làm Shipper',
       onTap: () => Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => ApplicationPage(repository: _repository),
         ),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.two_wheeler, color: AppColors.primaryDark),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Đăng ký làm Shipper',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Icon(Icons.chevron_right, color: AppColors.textSecondary),
-        ],
       ),
     );
   }

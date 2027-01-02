@@ -10,9 +10,9 @@ import '../../features/admin/presentation/pages/dashboard_page.dart';
 import '../../features/admin/presentation/pages/order_list_page.dart';
 import '../../features/admin/presentation/pages/partner_list_page.dart';
 import '../../features/admin/presentation/pages/report_page.dart';
-import '../../features/admin/presentation/pages/voucher_list_page.dart';
 import '../../features/admin/presentation/state/admin_section.dart';
 import '../../features/admin/presentation/state/partner_spec.dart';
+import '../../features/voucher/presentation/pages/voucher_list_page.dart';
 import '../theme.dart';
 import 'account_tab.dart';
 

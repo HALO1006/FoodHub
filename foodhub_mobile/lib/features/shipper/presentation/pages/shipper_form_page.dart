@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/exceptions/api_exception.dart';
@@ -8,6 +7,7 @@ import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/form_parts.dart';
+import '../../../../shared/widgets/photo_view.dart';
 import '../../data/models/shipper_profile.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/offline_banner.dart';
@@ -108,20 +108,8 @@ class _ShipperFormPageState extends State<ShipperFormPage> with ActionRunner {
   );
 
   Future<void> _pickAvatar() async {
-    try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-      );
-      final bytes = await file?.readAsBytes();
-      if (bytes != null && mounted) setState(() => _avatarBytes = bytes);
-    } on PlatformException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không mở được thư viện ảnh.')),
-      );
-    }
+    final bytes = await pickPhoto(context, maxSize: 512);
+    if (bytes != null && mounted) setState(() => _avatarBytes = bytes);
   }
 
   Future<void> _submit() async {

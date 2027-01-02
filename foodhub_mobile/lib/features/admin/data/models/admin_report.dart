@@ -1,3 +1,4 @@
+import '../../../../shared/models/report_series.dart';
 import 'admin_order.dart';
 import 'admin_restaurant.dart';
 
@@ -29,49 +30,6 @@ class DashboardSummary {
   final List<AdminRestaurant> newRestaurants;
 }
 
-/// Mỗi cột của biểu đồ là một ngày, một tháng hay một năm.
-enum ReportGroup {
-  day('Ngày'),
-  month('Tháng'),
-  year('Năm');
-
-  const ReportGroup(this.label);
-
-  final String label;
-
-  DateTime startOf(DateTime date) => switch (this) {
-    day => DateTime(date.year, date.month, date.day),
-    month => DateTime(date.year, date.month),
-    year => DateTime(date.year),
-  };
-
-  DateTime next(DateTime start) => switch (this) {
-    day => DateTime(start.year, start.month, start.day + 1),
-    month => DateTime(start.year, start.month + 1),
-    year => DateTime(start.year + 1),
-  };
-}
-
-class ReportPoint {
-  const ReportPoint({
-    required this.start,
-    required this.orders,
-    required this.delivered,
-    required this.cancelled,
-    required this.revenue,
-  });
-
-  final DateTime start;
-  final int orders;
-  final int delivered;
-
-  /// Gồm cả đơn bị nhà hàng từ chối.
-  final int cancelled;
-
-  /// Tổng tiền của các đơn đã giao.
-  final int revenue;
-}
-
 class RankedPartner {
   const RankedPartner({
     required this.name,
@@ -84,30 +42,20 @@ class RankedPartner {
   final int revenue;
 }
 
-class AdminReport {
+class AdminReport extends ReportSeries {
   const AdminReport({
-    required this.group,
-    required this.points,
+    required super.group,
+    required super.points,
     required this.newCustomers,
     required this.activeRestaurants,
     required this.topRestaurants,
     required this.topShippers,
   });
 
-  final ReportGroup group;
-  final List<ReportPoint> points;
   final int newCustomers;
 
   /// Số nhà hàng có đơn trong khoảng thời gian.
   final int activeRestaurants;
   final List<RankedPartner> topRestaurants;
   final List<RankedPartner> topShippers;
-
-  int _sum(int Function(ReportPoint) of) =>
-      points.fold(0, (total, point) => total + of(point));
-
-  int get orders => _sum((p) => p.orders);
-  int get delivered => _sum((p) => p.delivered);
-  int get cancelled => _sum((p) => p.cancelled);
-  int get revenue => _sum((p) => p.revenue);
 }

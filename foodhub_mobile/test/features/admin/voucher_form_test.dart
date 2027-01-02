@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:foodhub_mobile/features/admin/data/models/voucher.dart';
-import 'package:foodhub_mobile/features/admin/presentation/pages/voucher_form_page.dart';
+import 'package:foodhub_mobile/features/voucher/data/models/voucher.dart';
+import 'package:foodhub_mobile/features/voucher/presentation/pages/voucher_form_page.dart';
 
 import 'admin_test_support.dart';
 

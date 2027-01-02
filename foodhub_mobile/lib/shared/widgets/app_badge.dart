@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../enums/order_status.dart';
 
 enum BadgeTone {
   good(AppColors.success, AppColors.onSuccess),
@@ -40,3 +41,10 @@ class AppBadge extends StatelessWidget {
     );
   }
 }
+
+AppBadge orderBadge(OrderStatus status) =>
+    AppBadge(status.label, switch (status) {
+      OrderStatus.delivered => BadgeTone.good,
+      OrderStatus.rejected || OrderStatus.cancelled => BadgeTone.bad,
+      _ => BadgeTone.waiting,
+    });

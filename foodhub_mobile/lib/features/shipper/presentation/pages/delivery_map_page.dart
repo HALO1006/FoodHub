@@ -5,11 +5,11 @@ import '../../../../shared/state/loader.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
 import '../../data/models/delivery.dart';
-import '../../data/models/delivery_route.dart';
+import '../../../../shared/models/delivery_route.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
 import '../widgets/offline_banner.dart';
-import '../widgets/route_map.dart';
+import '../../../../shared/widgets/route_map.dart';
 
 /// Đơn đang giao và tuyến đường của nó; [route] là null khi chưa có quyền vị trí.
 typedef _MapData = ({Delivery delivery, DeliveryRoute? route});
@@ -70,7 +70,9 @@ class _DeliveryMapPageState extends State<DeliveryMapPage> {
             ),
             final route => Column(
               children: [
-                Expanded(child: RouteMap(route: route)),
+                Expanded(
+                  child: RouteMap(route: route, shipperLabel: 'Vị trí của bạn'),
+                ),
                 _RouteSummary(
                   delivery: data.delivery,
                   route: route,

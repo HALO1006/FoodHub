@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/models/food_category.dart';
-import '../../data/repositories/admin_repository.dart';
 import '../../../../shared/state/loader.dart';
 import '../../../../shared/widgets/action_dialogs.dart';
-import '../../../../shared/widgets/filters.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../../../../shared/widgets/filters.dart';
 import '../../../../shared/widgets/load_view.dart';
+import '../../../category/data/models/food_category.dart';
+import '../../data/repositories/admin_repository.dart';
 import '../widgets/status_badge.dart';
 import 'category_form_page.dart';
 

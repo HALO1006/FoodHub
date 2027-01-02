@@ -9,6 +9,7 @@ import '../../features/shipper/presentation/pages/shipper_dashboard_page.dart';
 import '../../features/shipper/presentation/pages/shipper_profile_page.dart';
 import '../../features/shipper/presentation/widgets/application_view.dart';
 import '../../features/shipper/presentation/widgets/offline_banner.dart';
+import '../../shared/enums/application_status.dart';
 import '../../shared/state/loader.dart';
 import '../theme.dart';
 import 'account_tab.dart';

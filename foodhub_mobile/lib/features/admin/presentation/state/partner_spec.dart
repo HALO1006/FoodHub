@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/models/page_result.dart';
 import '../../data/models/admin_restaurant.dart';
 import '../../data/models/admin_user.dart';
-import '../../../../shared/models/page_result.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../widgets/status_badge.dart';
 

@@ -1,13 +1,15 @@
-import 'dart:math';
-
 import '../../../../core/exceptions/api_exception.dart';
+import '../../../../shared/enums/order_status.dart';
+import '../../../../shared/models/page_result.dart';
+import '../../../../shared/models/report_series.dart';
+import '../../../../shared/sample/sample_tools.dart';
+import '../../../category/data/models/food_category.dart';
+import '../../../voucher/data/models/voucher.dart';
+import '../../../voucher/data/sample/sample_voucher_store.dart';
 import '../models/admin_order.dart';
 import '../models/admin_report.dart';
 import '../models/admin_restaurant.dart';
 import '../models/admin_user.dart';
-import '../models/food_category.dart';
-import '../../../../shared/models/page_result.dart';
-import '../models/voucher.dart';
 import '../repositories/admin_repository.dart';
 import 'admin_sample_data.dart';
 
@@ -18,29 +20,12 @@ class SampleAdminRepository implements AdminRepository {
     this.latency = const Duration(milliseconds: 400),
   }) : _data = AdminSampleData(now ?? DateTime.now());
 
-  static const int pageSize = 10;
-
   final Duration latency;
   final AdminSampleData _data;
+  late final _vouchers = SampleVoucherStore(_data.vouchers);
   int _nextId = 0;
 
   Future<T> _reply<T>(T Function() body) => Future.delayed(latency, body);
-
-  PageResult<T> _page<T>(Iterable<T> items, int page) {
-    final all = items.toList();
-    final start = min(page * pageSize, all.length);
-    return PageResult(
-      content: all.sublist(start, min(start + pageSize, all.length)),
-      page: page,
-      size: pageSize,
-      totalElements: all.length,
-    );
-  }
-
-  static bool _matches(String keyword, List<String> fields) {
-    final normalized = keyword.trim().toLowerCase();
-    return fields.any((field) => field.toLowerCase().contains(normalized));
-  }
 
   /// Thay phần tử đầu tiên khớp [test] và trả về giá trị mới.
   static T _update<T>(
@@ -162,11 +147,11 @@ class SampleAdminRepository implements AdminRepository {
     UserStatus? status,
     int page = 0,
   }) => _reply(
-    () => _page(
+    () => samplePage(
       _data.customers.where(
         (c) =>
             (status == null || c.status == status) &&
-            _matches(keyword, [c.fullName, c.email, c.phone]),
+            matchesKeyword(keyword, [c.fullName, c.email, c.phone]),
       ),
       page,
     ),
@@ -187,11 +172,11 @@ class SampleAdminRepository implements AdminRepository {
     RestaurantStatus? status,
     int page = 0,
   }) => _reply(
-    () => _page(
+    () => samplePage(
       _data.restaurants.where(
         (r) =>
             (status == null || r.status == status) &&
-            _matches(keyword, [r.name, r.ownerName, r.address, r.phone]),
+            matchesKeyword(keyword, [r.name, r.ownerName, r.address, r.phone]),
       ),
       page,
     ),
@@ -231,11 +216,16 @@ class SampleAdminRepository implements AdminRepository {
     UserStatus? status,
     int page = 0,
   }) => _reply(
-    () => _page(
+    () => samplePage(
       _data.shippers.where(
         (s) =>
             (status == null || s.status == status) &&
-            _matches(keyword, [s.fullName, s.email, s.phone, s.licensePlate]),
+            matchesKeyword(keyword, [
+              s.fullName,
+              s.email,
+              s.phone,
+              s.licensePlate,
+            ]),
       ),
       page,
     ),
@@ -275,7 +265,7 @@ class SampleAdminRepository implements AdminRepository {
     bool needsRefund = false,
     int page = 0,
   }) => _reply(
-    () => _page(
+    () => samplePage(
       _data.orders
           .map((order) => order.summary)
           .where(
@@ -284,7 +274,7 @@ class SampleAdminRepository implements AdminRepository {
                 (from == null || !o.placedAt.isBefore(from)) &&
                 (to == null || o.placedAt.isBefore(to)) &&
                 (!needsRefund || o.needsRefund) &&
-                _matches(keyword, [o.code]),
+                matchesKeyword(keyword, [o.code]),
           ),
       page,
     ),
@@ -316,7 +306,10 @@ class SampleAdminRepository implements AdminRepository {
   }) => _reply(() {
     final sorted = [..._data.categories]
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-    return _page(sorted.where((c) => _matches(keyword, [c.name])), page);
+    return samplePage(
+      sorted.where((c) => matchesKeyword(keyword, [c.name])),
+      page,
+    );
   });
 
   @override
@@ -353,48 +346,17 @@ class SampleAdminRepository implements AdminRepository {
     String keyword = '',
     VoucherState? state,
     int page = 0,
-  }) => _reply(
-    () => _page(
-      _data.vouchers.where(
-        (v) =>
-            (state == null || v.stateAt(_data.now) == state) &&
-            _matches(keyword, [v.code, v.title]),
-      ),
-      page,
-    ),
-  );
+  }) =>
+      _reply(() => _vouchers.find(keyword: keyword, state: state, page: page));
 
   @override
-  Future<Voucher> saveVoucher(Voucher voucher) => _reply(() {
-    if (_data.vouchers.any(
-      (v) => v.id != voucher.id && v.code == voucher.code,
-    )) {
-      throw const ApiException(
-        code: 'VOUCHER_CODE_EXISTS',
-        message: 'Mã giảm giá đã tồn tại',
-        statusCode: 409,
-        fieldErrors: {'code': 'Mã giảm giá đã tồn tại'},
-      );
-    }
-    if (voucher.id == null) {
-      final created = voucher.copyWith(id: 'voucher-new-${_nextId++}');
-      _data.vouchers.insert(0, created);
-      return created;
-    }
-    return _update(_data.vouchers, (v) => v.id == voucher.id, (_) => voucher);
-  });
+  Future<Voucher> saveVoucher(Voucher voucher) =>
+      _reply(() => _vouchers.save(voucher));
 
   @override
   Future<Voucher> setVoucherActive(String id, {required bool isActive}) =>
-      _reply(
-        () => _update(
-          _data.vouchers,
-          (v) => v.id == id,
-          (v) => v.copyWith(isActive: isActive),
-        ),
-      );
+      _reply(() => _vouchers.setActive(id, isActive: isActive));
 
   @override
-  Future<void> deleteVoucher(String id) =>
-      _reply(() => _data.vouchers.removeWhere((v) => v.id == id));
+  Future<void> deleteVoucher(String id) => _reply(() => _vouchers.delete(id));
 }

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/state/loader.dart';
-import '../state/partner_spec.dart';
-import '../../../../shared/widgets/filters.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../../../../shared/widgets/filters.dart';
 import '../../../../shared/widgets/load_view.dart';
+import '../state/partner_spec.dart';
 import '../widgets/partner_actions.dart';
 import 'partner_detail_page.dart';
 

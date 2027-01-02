@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/error_message.dart';
 import '../state/partner_spec.dart';
-import '../../../../shared/widgets/app_parts.dart';
 import '../widgets/partner_actions.dart';
 
 class PartnerDetailPage<T extends Object> extends StatefulWidget {

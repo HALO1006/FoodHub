@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../shared/widgets/error_message.dart';
-import '../../data/models/admin_order.dart';
-import '../../data/repositories/admin_repository.dart';
 import '../../../../shared/state/loader.dart';
 import '../../../../shared/widgets/action_dialogs.dart';
+import '../../../../shared/widgets/app_badge.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../../../../shared/widgets/error_message.dart';
 import '../../../../shared/widgets/load_view.dart';
+import '../../../../shared/widgets/order_lines.dart';
+import '../../data/models/admin_order.dart';
+import '../../data/repositories/admin_repository.dart';
 import '../widgets/status_badge.dart';
 
 Future<void> openOrder(
@@ -113,7 +115,7 @@ class _OrderSections extends StatelessWidget {
               spacing: 6,
               runSpacing: 4,
               children: [
-                StatusBadge.order(order.status),
+                orderBadge(order.status),
                 if (order.needsRefund) const StatusBadge.needsRefund(),
               ],
             ),
@@ -123,16 +125,12 @@ class _OrderSections extends StatelessWidget {
           ErrorMessage('Lý do: ${detail.cancelReason}'),
         SectionCard(
           title: 'Món đã đặt',
-          child: Column(
-            children: [
-              for (final item in detail.items) _ItemRow(item),
-              const Divider(color: AppColors.divider),
-              _AmountRow('Tạm tính', detail.subtotalAmount),
-              _AmountRow('Phí giao hàng', detail.deliveryFee),
-              if (detail.discountAmount > 0)
-                _AmountRow('Giảm giá', -detail.discountAmount),
-              _AmountRow('Tổng cộng', order.totalAmount, isTotal: true),
-            ],
+          child: OrderLines(
+            items: detail.items,
+            subtotalAmount: detail.subtotalAmount,
+            deliveryFee: detail.deliveryFee,
+            discountAmount: detail.discountAmount,
+            totalAmount: order.totalAmount,
           ),
         ),
         SectionCard(
@@ -162,77 +160,6 @@ class _OrderSections extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ItemRow extends StatelessWidget {
-  const _ItemRow(this.item);
-
-  final AdminOrderItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 34,
-            child: Text(
-              '${item.quantity}x',
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name),
-                if (item.options.isNotEmpty)
-                  Text(
-                    item.options.join(', '),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Text(Formatters.money(item.lineTotal)),
-        ],
-      ),
-    );
-  }
-}
-
-class _AmountRow extends StatelessWidget {
-  const _AmountRow(this.label, this.amount, {this.isTotal = false});
-
-  final String label;
-  final int amount;
-  final bool isTotal;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: isTotal ? 16 : 14,
-      fontWeight: isTotal ? FontWeight.w700 : FontWeight.w400,
-      color: isTotal ? AppColors.text : AppColors.textSecondary,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          Text(Formatters.money(amount), style: style),
-        ],
-      ),
     );
   }
 }

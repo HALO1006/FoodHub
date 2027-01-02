@@ -45,6 +45,96 @@ class _DateInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = field.value;
+    return _PickerBox(
+      label: label,
+      text: value == null ? null : Formatters.date(value),
+      placeholder: 'Chọn ngày',
+      icon: Icons.event_outlined,
+      errorText: field.errorText,
+      onTap: () => _pick(context),
+    );
+  }
+}
+
+/// Ô chọn giờ, giá trị dạng "HH:mm".
+class TimeField extends FormField<String> {
+  TimeField({
+    super.key,
+    required String label,
+    required String? value,
+    required ValueChanged<String> onPicked,
+    super.validator,
+  }) : super(
+         initialValue: value,
+         builder: (field) =>
+             _TimeInput(label: label, field: field, onPicked: onPicked),
+       );
+}
+
+class _TimeInput extends StatelessWidget {
+  const _TimeInput({
+    required this.label,
+    required this.field,
+    required this.onPicked,
+  });
+
+  final String label;
+  final FormFieldState<String> field;
+  final ValueChanged<String> onPicked;
+
+  Future<void> _pick(BuildContext context) async {
+    final parts = (field.value ?? '08:00').split(':');
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.parse(parts[0]),
+        minute: int.parse(parts[1]),
+      ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+    String two(int value) => value.toString().padLeft(2, '0');
+    final value = '${two(picked.hour)}:${two(picked.minute)}';
+    field.didChange(value);
+    onPicked(value);
+  }
+
+  @override
+  Widget build(BuildContext context) => _PickerBox(
+    label: label,
+    text: field.value,
+    placeholder: 'Chọn giờ',
+    icon: Icons.schedule,
+    errorText: field.errorText,
+    onTap: () => _pick(context),
+  );
+}
+
+/// Ô có nhãn, trông như ô nhập nhưng mở hộp chọn khi bấm.
+class _PickerBox extends StatelessWidget {
+  const _PickerBox({
+    required this.label,
+    required this.text,
+    required this.placeholder,
+    required this.icon,
+    required this.errorText,
+    required this.onTap,
+  });
+
+  final String label;
+
+  /// Null khi chưa chọn.
+  final String? text;
+  final String placeholder;
+  final IconData icon;
+  final String? errorText;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -54,31 +144,27 @@ class _DateInput extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         InkWell(
-          onTap: () => _pick(context),
+          onTap: onTap,
           borderRadius: BorderRadius.circular(AppTheme.radius),
           child: InputDecorator(
             decoration: InputDecoration(
               contentPadding: const EdgeInsets.all(12),
-              errorText: field.errorText,
+              errorText: errorText,
               errorMaxLines: 2,
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    value == null ? 'Chọn ngày' : Formatters.date(value),
+                    text ?? placeholder,
                     maxLines: 1,
                     style: TextStyle(
                       fontSize: 15,
-                      color: value == null ? AppColors.hint : AppColors.text,
+                      color: text == null ? AppColors.hint : AppColors.text,
                     ),
                   ),
                 ),
-                const Icon(
-                  Icons.event_outlined,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
+                Icon(icon, size: 18, color: AppColors.textSecondary),
               ],
             ),
           ),
@@ -108,7 +194,7 @@ class FormColumn extends StatelessWidget {
   }
 }
 
-/// Hai ô cạnh nhau.
+/// Hai ô cạnh nhau; xếp chồng khi không đủ chỗ cho cỡ chữ đang dùng.
 class FormPair extends StatelessWidget {
   const FormPair(this.first, this.second, {super.key});
 
@@ -117,13 +203,18 @@ class FormPair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: first),
-        const SizedBox(width: 12),
-        Expanded(child: second),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth < MediaQuery.textScalerOf(context).scale(270)
+          ? FormColumn(children: [first, second])
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: 12),
+                Expanded(child: second),
+              ],
+            ),
     );
   }
 }

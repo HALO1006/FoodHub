@@ -72,7 +72,6 @@ class _AppTextFieldState extends State<AppTextField> {
         TextFormField(
           controller: widget.controller,
           validator: widget.validator,
-          forceErrorText: widget.serverError,
           onChanged: widget.onChanged,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
@@ -84,6 +83,8 @@ class _AppTextFieldState extends State<AppTextField> {
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             hintText: widget.hint,
+            // Không dùng forceErrorText: nó làm validate() thất bại cả khi bấm gửi lại.
+            errorText: widget.serverError,
             prefixIcon:
                 widget.prefix ??
                 (widget.icon == null ? null : Icon(widget.icon, size: 21)),

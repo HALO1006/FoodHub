@@ -1,12 +1,6 @@
 import 'dart:typed_data';
 
-enum ApplicationStatus {
-  /// Chưa gửi hồ sơ.
-  none,
-  pending,
-  approved,
-  rejected,
-}
+import '../../../../shared/enums/application_status.dart';
 
 enum VehicleType {
   motorbike('MOTORBIKE', 'Xe máy'),

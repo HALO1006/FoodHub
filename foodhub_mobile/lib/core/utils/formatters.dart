@@ -7,6 +7,10 @@ class Formatters {
   static String number(num value) =>
       value.round().toString().replaceAllMapped(_thousands, (_) => '.');
 
+  /// Một chữ số thập phân, ví dụ 4,8.
+  static String decimal(num value) =>
+      value.toStringAsFixed(1).replaceAll('.', ',');
+
   static String money(num value) => '${number(value)}đ';
 
   /// Dạng ngắn cho thẻ số liệu và trục biểu đồ, ví dụ 1,2 Tr.

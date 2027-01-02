@@ -1,17 +1,19 @@
+import '../../../../shared/enums/order_status.dart';
+import '../../../../shared/models/page_result.dart';
+import '../../../../shared/models/report_series.dart';
+import '../../../category/data/models/food_category.dart';
+import '../../../voucher/data/repositories/voucher_repository.dart';
 import '../models/admin_order.dart';
 import '../models/admin_report.dart';
 import '../models/admin_restaurant.dart';
 import '../models/admin_user.dart';
-import '../models/food_category.dart';
-import '../../../../shared/models/page_result.dart';
-import '../models/voucher.dart';
 
 /// Mọi dữ liệu mà giao diện quản trị cần.
 ///
 /// Giao diện chỉ biết lớp này. Hiện dùng `SampleAdminRepository`; khi có API thì viết
 /// một lớp khác gọi máy chủ và đổi tại `AdminShell`, không phải sửa màn hình nào.
 /// Lỗi trả về dưới dạng `ApiException`; `fieldErrors` được hiện ngay dưới ô nhập.
-abstract interface class AdminRepository {
+abstract interface class AdminRepository implements VoucherRepository {
   Future<DashboardSummary> dashboard();
 
   /// Các đơn đặt từ [from] đến trước [to].
@@ -68,15 +70,4 @@ abstract interface class AdminRepository {
   /// Tạo mới khi `id` là null, ngược lại thì cập nhật.
   Future<FoodCategory> saveCategory(FoodCategory category);
   Future<void> deleteCategory(String id);
-
-  Future<PageResult<Voucher>> vouchers({
-    String keyword = '',
-    VoucherState? state,
-    int page = 0,
-  });
-
-  /// Tạo mới khi `id` là null, ngược lại thì cập nhật.
-  Future<Voucher> saveVoucher(Voucher voucher);
-  Future<Voucher> setVoucherActive(String id, {required bool isActive});
-  Future<void> deleteVoucher(String id);
 }

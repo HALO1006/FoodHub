@@ -2,18 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/models/report_series.dart';
+import '../../../../shared/state/loader.dart';
+import '../../../../shared/widgets/app_badge.dart';
+import '../../../../shared/widgets/app_parts.dart';
+import '../../../../shared/widgets/filters.dart';
+import '../../../../shared/widgets/load_view.dart';
+import '../../../../shared/widgets/report_parts.dart';
+import '../../../../shared/widgets/stat_tile.dart';
 import '../../data/models/admin_order.dart';
 import '../../data/models/admin_report.dart';
 import '../../data/models/admin_restaurant.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../state/admin_section.dart';
-import '../../../../shared/state/loader.dart';
 import '../state/partner_spec.dart';
-import '../../../../shared/widgets/filters.dart';
-import '../../../../shared/widgets/app_parts.dart';
-import '../../../../shared/widgets/load_view.dart';
-import '../widgets/report_chart.dart';
-import '../../../../shared/widgets/stat_tile.dart';
 import '../widgets/status_badge.dart';
 import 'order_detail_page.dart';
 import 'partner_detail_page.dart';
@@ -153,7 +155,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             title: order.code,
                             subtitle:
                                 '${order.restaurantName} · ${Formatters.money(order.totalAmount)}',
-                            badge: StatusBadge.order(order.status),
+                            badge: orderBadge(order.status),
                             onTap: () => _openOrder(order),
                           ),
                       ],

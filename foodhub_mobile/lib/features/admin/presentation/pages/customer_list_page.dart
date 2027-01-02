@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/state/loader.dart';
+import '../../../../shared/widgets/app_parts.dart';
+import '../../../../shared/widgets/filters.dart';
+import '../../../../shared/widgets/load_view.dart';
 import '../../data/models/admin_user.dart';
 import '../../data/repositories/admin_repository.dart';
-import '../../../../shared/state/loader.dart';
-import '../../../../shared/widgets/filters.dart';
-import '../../../../shared/widgets/app_parts.dart';
-import '../../../../shared/widgets/load_view.dart';
 import '../widgets/status_badge.dart';
 import 'customer_detail_page.dart';
 

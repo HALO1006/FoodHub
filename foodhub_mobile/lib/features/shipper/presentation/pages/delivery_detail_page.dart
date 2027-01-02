@@ -1,6 +1,4 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/formatters.dart';
@@ -8,6 +6,7 @@ import '../../../../shared/state/loader.dart';
 import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
 import '../../../../shared/widgets/load_view.dart';
+import '../../../../shared/widgets/phone_call.dart';
 import '../../data/models/delivery.dart';
 import '../../data/repositories/shipper_repository.dart';
 import '../widgets/delivery_card.dart';
@@ -109,19 +108,6 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
     }
   }
 
-  Future<void> _call(String phone) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri(scheme: 'tel', path: phone));
-    } on PlatformException {
-      // Máy không có ứng dụng gọi điện: báo số để người dùng tự gọi.
-    }
-    if (opened || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Không mở được cuộc gọi. Số điện thoại: $phone')),
-    );
-  }
-
   void _openMap() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) =>
@@ -133,7 +119,7 @@ class _DeliveryDetailPageState extends State<DeliveryDetailPage>
     tooltip: 'Gọi $who',
     constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
     icon: const Icon(Icons.phone),
-    onPressed: () => _call(phone),
+    onPressed: () => callPhone(context, phone),
   );
 
   @override

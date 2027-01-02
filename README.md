@@ -49,7 +49,7 @@ Dự án gồm hai phần:
 | Hoàn tiền | Thông báo để quản trị viên hoàn thủ công |
 | Thông báo | Lưu trong hệ thống; chưa đẩy về điện thoại |
 | Ảnh | Lưu đường dẫn ảnh; chưa có chức năng upload |
-| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện quản trị và Shipper đầy đủ nhưng còn dùng dữ liệu mẫu; màn hình nghiệp vụ của khách hàng và nhà hàng chưa có |
+| Ứng dụng Flutter | Đã có màn chào mừng, đăng nhập (email, số điện thoại, Google, GitHub), đăng ký, quên mật khẩu bằng OTP, đăng xuất, tự làm mới token và khung giao diện cho 4 vai trò; giao diện của cả 4 vai trò đã đầy đủ nhưng còn dùng dữ liệu mẫu (thêm `--dart-define=SAMPLE_NEW_RESTAURANT=true` để xem phần đăng ký nhà hàng) |
 
 ## Công nghệ
 
@@ -139,6 +139,7 @@ foodhub_mobile/
 │       ├── review/               # Đánh giá
 │       ├── favorite/             # Nhà hàng yêu thích
 │       ├── notification/         # Thông báo
+│       ├── customer/             # Phần chung của giao diện khách: dữ liệu mẫu, giỏ hàng, địa chỉ đang chọn
 │       ├── restaurant_owner/     # Nhà hàng: quản lý món và đơn hàng
 │       ├── shipper/              # Shipper: nhận đơn, giao hàng, gửi vị trí
 │       └── admin/                # Quản trị hệ thống

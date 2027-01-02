@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/formatters.dart';
-import '../../data/models/admin_user.dart';
-import '../../data/repositories/admin_repository.dart';
 import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../../data/models/admin_user.dart';
+import '../../data/repositories/admin_repository.dart';
 import '../widgets/status_badge.dart';
 
 class CustomerDetailPage extends StatefulWidget {

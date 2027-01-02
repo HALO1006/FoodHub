@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../state/partner_spec.dart';
 import '../../../../shared/widgets/action_dialogs.dart';
 import '../../../../shared/widgets/app_parts.dart';
+import '../state/partner_spec.dart';
 
 /// Các nút phù hợp với trạng thái hiện tại: duyệt/từ chối, khóa hoặc mở khóa.
 class PartnerActions<T extends Object> extends StatefulWidget {

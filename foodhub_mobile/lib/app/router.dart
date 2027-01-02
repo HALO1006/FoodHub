@@ -12,8 +12,9 @@ import '../features/auth/presentation/pages/welcome_page.dart';
 import '../features/auth/presentation/state/auth_scope.dart';
 import '../shared/enums/user_role.dart';
 import 'shells/admin_shell.dart';
+import 'shells/customer_shell.dart';
+import 'shells/restaurant_shell.dart';
 import 'shells/role_gate.dart';
-import 'shells/role_shell.dart';
 import 'shells/shipper_shell.dart';
 
 class AppRouter {
@@ -78,7 +79,8 @@ class AppRouter {
     child: switch (role) {
       UserRole.admin => const AdminShell(),
       UserRole.shipper => const ShipperShell(),
-      _ => RoleShell(role: role),
+      UserRole.restaurant => const RestaurantShell(),
+      UserRole.customer => const CustomerShell(),
     },
   );
 }
